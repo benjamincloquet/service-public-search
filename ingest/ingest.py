@@ -40,6 +40,15 @@ ON CONFLICT (chunk_id) DO UPDATE SET
 """
 
 
+def existing_hashes(cur, chunk_ids):
+    cur.execute(
+        "SELECT chunk_id, chunk_xxh64 FROM chunks"
+        " WHERE chunk_id = ANY(%s) AND embedding_model = %s",
+        (chunk_ids, MODEL),
+    )
+    return dict(cur.fetchall())
+
+
 def split_values(raw):
     """Split a comma-joined string into its distinct values, keeping first-seen order."""
     parts = (p.strip() for p in (raw or "").split(","))
@@ -79,6 +88,7 @@ def main():
     total = limit or pf.metadata.num_rows
 
     loaded = 0
+    written = 0
     with psycopg.connect(args.dsn) as conn:
         register_vector(conn)
         with conn.cursor() as cur:
@@ -86,12 +96,17 @@ def main():
                 rows = batch.to_pylist()
                 if limit is not None:
                     rows = rows[: limit - loaded]
-                cur.executemany(INSERT, [to_row(r) for r in rows])
+                known = existing_hashes(cur, [r["chunk_id"] for r in rows])
+                # skip before to_row: parsing the vector string is the costly part
+                changed = [r for r in rows if known.get(r["chunk_id"]) != r["chunk_xxh64"]]
+                cur.executemany(INSERT, [to_row(r) for r in changed])
                 conn.commit()
                 loaded += len(rows)
+                written += len(changed)
                 print(f"{loaded}/{total}", flush=True)
                 if limit is not None and loaded >= limit:
                     break
+    print(f"written {written}, unchanged {loaded - written}")
 
 
 if __name__ == "__main__":
