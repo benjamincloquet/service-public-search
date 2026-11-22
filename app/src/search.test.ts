@@ -4,7 +4,13 @@ import { after, before, test } from "node:test";
 import { fakeEmbedder } from "./embed";
 import { cachedEmbedder, loadQueryVectors } from "./query-cache";
 import { handleSearch } from "./api";
-import { searchChunks, searchGuides } from "./search";
+import {
+  applyThreshold,
+  searchChunks,
+  searchGuides,
+  type ChunkHit,
+  type Filters,
+} from "./search";
 import { startTestDb, type TestDb } from "./test-db";
 
 type Question = {
@@ -157,4 +163,90 @@ test("handleSearch validates input and applies filters", async () => {
   assert.deepEqual(none, { ok: true, results: [] });
   const all = await handleSearch(db.pool, { query: q }, embed);
   assert.ok(all.ok && all.results.length > 0 && all.results.length <= 5);
+});
+
+test("off-topic questions return nothing, on-topic ones return guides", async () => {
+  for (const q of questions) {
+    const guides = await searchGuides(db.pool, q.question, embed);
+    if (q.expected.length === 0) assert.deepEqual(guides, [], q.question);
+    else assert.ok(guides.length > 0, q.question);
+  }
+});
+
+test("the threshold looks at the best guide only", () => {
+  const hit = (score: number) => ({ score }) as ChunkHit;
+  assert.deepEqual(applyThreshold([], 0.5), []);
+  assert.deepEqual(applyThreshold([hit(0.49), hit(0.3)], 0.5), []);
+  assert.equal(applyThreshold([hit(0.5), hit(0.3)], 0.5).length, 2);
+});
+
+test("every result satisfies the active filters", async () => {
+  const { rows: audiences } = await db.pool.query(
+    "SELECT DISTINCT unnest(audience) AS v FROM chunks",
+  );
+  const { rows: themes } = await db.pool.query(
+    "SELECT DISTINCT unnest(theme) AS v FROM chunks",
+  );
+  const audienceValues = audiences.map((r) => r.v as string);
+  const themeValues = themes.map((r) => r.v as string);
+  assert.ok(audienceValues.length >= 2 && themeValues.length >= 5);
+
+  const filterSets: Filters[] = [
+    ...audienceValues.map((a) => ({ audience: [a] })),
+    ...themeValues.map((t) => ({ theme: [t] })),
+    { theme: themeValues.slice(0, 2) },
+    { audience: [audienceValues[0]], theme: [themeValues[0]] },
+  ];
+
+  let checked = 0;
+  for (const filters of filterSets) {
+    for (const q of questions) {
+      // No threshold: we want results to check even for weak matches.
+      const guides = await searchGuides(
+        db.pool,
+        q.question,
+        embed,
+        filters,
+        -Infinity,
+      );
+      if (guides.length === 0) continue;
+      const { rows } = await db.pool.query(
+        `SELECT count(*)::int AS n FROM chunks
+         WHERE chunk_id = ANY($1)
+           AND ($2::text[] = '{}' OR audience && $2::text[])
+           AND ($3::text[] = '{}' OR theme && $3::text[])`,
+        [
+          guides.map((g) => g.chunkId),
+          filters.audience ?? [],
+          filters.theme ?? [],
+        ],
+      );
+      assert.equal(
+        rows[0].n,
+        guides.length,
+        `${JSON.stringify(filters)} ${q.question}`,
+      );
+      checked += guides.length;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
+test("a filter that matches nothing gives the empty state", async () => {
+  for (const q of questions) {
+    for (const filters of [
+      { theme: ["no-such-theme"] },
+      { audience: ["no-such-audience"] },
+      { audience: ["Particuliers"], theme: ["no-such-theme"] },
+    ]) {
+      assert.deepEqual(
+        await searchGuides(db.pool, q.question, embed, filters, -Infinity),
+        [],
+      );
+      assert.deepEqual(
+        await handleSearch(db.pool, { query: q.question, ...filters }, embed),
+        { ok: true, results: [] },
+      );
+    }
+  }
 });
