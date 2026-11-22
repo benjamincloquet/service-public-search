@@ -1,4 +1,4 @@
-.PHONY: dev up down download-data ingest-sample fixture query-vectors search eval test
+.PHONY: dev up down download-data ingest-sample fixture query-vectors search eval test lint format
 
 # serves POST /api/search on :3000; needs make up
 dev:
@@ -31,5 +31,15 @@ eval:
 query-vectors:
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s query-vectors
 
-test:
+test: lint
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s typecheck && npm run -s test
+
+# checks only, no writes
+lint:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s lint
+	cd ingest && uv run ruff check . && uv run ruff format --check .
+
+# applies fixes
+format:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s format
+	cd ingest && uv run ruff check --fix . && uv run ruff format .

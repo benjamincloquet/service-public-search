@@ -8,3 +8,16 @@ dependencies = [
     "psycopg[binary]>=3.2.13",
     "pyarrow>=21.0.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# the formatter owns line length
+ignore = ["E501"]

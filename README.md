@@ -22,6 +22,8 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make ingest-sample` | Load the first 5,000 chunks into Postgres |
 | `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
 | `make eval` | Run the eval questions through the same search as the app and print hit rate@5 |
-| `make test` | Typecheck, then run the tests; the search tests start a throwaway Postgres container (needs Docker, not `make up`) and load `fixtures/` |
+| `make lint` | Check TypeScript (ESLint, Prettier) and Python (Ruff); writes nothing |
+| `make format` | Apply the formatters and autofixes |
+| `make test` | Lint, typecheck, then run the tests; the search tests start a throwaway Postgres container (needs Docker, not `make up`) and load `fixtures/` |
 
 Data: [AgentPublic/service-public](https://huggingface.co/datasets/AgentPublic/service-public) (Etalab 2.0), credit Service-Public.fr / DILA.
