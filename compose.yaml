@@ -1,20 +1,15 @@
 services:
-  # Text Embeddings Inference serving BAAI/bge-m3 (dense, 1024 dims) on CPU.
-  # Both the image tag and the model revision are pinned so the same weights
-  # load every time. The dataset's vectors were built with bge-m3; whether TEI
-  # reproduces them is checked in issue #7 (cosine vs a stored vector).
   tei:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.4
     command:
       - --model-id=BAAI/bge-m3
       - --revision=5617a9f61b028005a4858fdac845db406aefb181
-      # Default warmup batch (16384 tokens) got the container OOM-killed with
-      # ~8 GB RAM. One short query at a time needs far less.
+      # bounds warmup memory
       - --max-batch-tokens=2048
     ports:
       - "8080:80"
     volumes:
-      - tei-data:/data # model weights cache, survives restarts
+      - tei-data:/data
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:80/health || exit 1"]
       interval: 10s

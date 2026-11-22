@@ -16,6 +16,11 @@ A root `Makefile` is the one place for commands (`make ingest-sample`, `make eva
 - Decisions are logged in the issue that made them. If a decision changes the spec, edit `SPEC.md` in the same commit. No ADR folder.
 - Milestone 0 is a TEI smoke test with a recorded go/no-go. Do it before anything else.
 
+## Comments
+Keep them concise, no slop.
+- Add a comment only for context the code does not already give (a non-obvious why).
+- Never mention issues, past changes or future plans. Only the current state of the code matters; history belongs in git and the issue.
+
 ## Workflow
 - Commit straight to `main`. End the commit message with `Closes #n` when it finishes an issue.
 - Work one task at a time and stop for review after each. Do not run ahead to the next task.
