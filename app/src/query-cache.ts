@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, type Embedder } from "./embed.js";
+import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, type Embedder } from "./embed";
 
 export const QUERY_VECTORS_PATH = new URL("../../fixtures/query-vectors.jsonl", import.meta.url);
 

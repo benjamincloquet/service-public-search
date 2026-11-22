@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { createPool, searchGuides } from "./search.js";
+import { createPool, searchGuides } from "./search";
 
 type Question = {
   id: number;

@@ -1,12 +1,12 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, embedQuery } from "./embed.js";
+import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, embedQuery } from "./embed";
 import {
   QUERY_VECTORS_PATH,
   cacheKey,
   loadQueryVectors,
   serializeQueryVectors,
   type CacheEntry,
-} from "./query-cache.js";
+} from "./query-cache";
 
 const questions: { question: string }[] = JSON.parse(
   await readFile(new URL("../../eval/questions.json", import.meta.url), "utf8"),

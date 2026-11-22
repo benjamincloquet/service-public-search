@@ -1,4 +1,4 @@
-import { createPool, searchChunks } from "./search.js";
+import { createPool, searchChunks } from "./search";
 
 const args = process.argv.slice(2);
 const query = args.join(" ").trim();

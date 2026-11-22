@@ -1,5 +1,5 @@
 import pg from "pg";
-import { EMBEDDING_MODEL, embedQuery, type Embedder } from "./embed.js";
+import { EMBEDDING_MODEL, embedQuery, type Embedder } from "./embed";
 
 export type ChunkHit = {
   chunkId: string;
@@ -10,6 +10,9 @@ export type ChunkHit = {
   text: string;
   score: number;
 };
+
+// Empty or missing means "no filter". A guide matches when its array overlaps the selection.
+export type Filters = { audience?: string[]; theme?: string[] };
 
 export function createPool(): pg.Pool {
   return new pg.Pool({
@@ -23,6 +26,7 @@ export async function searchChunks(
   query: string,
   limit = 20,
   embed: Embedder = embedQuery,
+  filters: Filters = {},
 ): Promise<ChunkHit[]> {
   const vector = await embed(query);
   // <=> is cosine distance, so similarity = 1 - distance. pgvector needs the
@@ -32,9 +36,11 @@ export async function searchChunks(
             1 - (embedding <=> $1::vector) AS score
      FROM chunks
      WHERE embedding_model = $2
+       AND (cardinality($4::text[]) = 0 OR audience && $4::text[])
+       AND (cardinality($5::text[]) = 0 OR theme && $5::text[])
      ORDER BY embedding <=> $1::vector
      LIMIT $3`,
-    [`[${vector.join(",")}]`, EMBEDDING_MODEL, limit],
+    [`[${vector.join(",")}]`, EMBEDDING_MODEL, limit, filters.audience ?? [], filters.theme ?? []],
   );
   return rows.map((r) => ({
     chunkId: r.chunk_id,
@@ -64,6 +70,7 @@ export async function searchGuides(
   pool: pg.Pool,
   query: string,
   embed: Embedder = embedQuery,
+  filters: Filters = {},
 ): Promise<ChunkHit[]> {
-  return collapseByGuide(await searchChunks(pool, query, 20, embed));
+  return collapseByGuide(await searchChunks(pool, query, 20, embed, filters));
 }

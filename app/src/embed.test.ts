@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, EMBEDDING_SETTINGS, fakeEmbedder } from "./embed.js";
-import { cacheKey, cachedEmbedder, loadQueryVectors } from "./query-cache.js";
+import { EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, EMBEDDING_SETTINGS, fakeEmbedder } from "./embed";
+import { cacheKey, cachedEmbedder, loadQueryVectors } from "./query-cache";
 
 test("fake embedder is deterministic, unit length, and text-dependent", async () => {
   const a = await fakeEmbedder("passeport");

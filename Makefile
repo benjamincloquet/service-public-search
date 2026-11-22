@@ -1,4 +1,8 @@
-.PHONY: up down download-data ingest-sample fixture query-vectors search eval test
+.PHONY: dev up down download-data ingest-sample fixture query-vectors search eval test
+
+# serves POST /api/search on :3000; needs make up
+dev:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s dev
 
 up:
 	docker compose up -d --wait

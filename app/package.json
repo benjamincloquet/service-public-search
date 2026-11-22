@@ -7,10 +7,16 @@
     "eval": "tsx src/eval.ts",
     "test": "tsx --test src/*.test.ts",
     "query-vectors": "tsx src/build-query-vectors.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "next dev",
+    "build": "next build"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "@types/react": "^19.3.0",
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
