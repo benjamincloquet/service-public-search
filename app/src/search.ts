@@ -73,11 +73,25 @@ export function collapseByGuide(hits: ChunkHit[], max = 5): ChunkHit[] {
   return guides;
 }
 
+// bge-m3 cosine scores on the full dataset: off-topic questions top out near
+// 0.43, on-topic ones start near 0.60.
+export const MIN_SCORE = 0.5;
+
+// Guides arrive best-first: if the best one is too weak, nothing is a good match.
+export function applyThreshold(
+  guides: ChunkHit[],
+  minScore = MIN_SCORE,
+): ChunkHit[] {
+  return guides.length > 0 && guides[0].score >= minScore ? guides : [];
+}
+
 export async function searchGuides(
   pool: pg.Pool,
   query: string,
   embed: Embedder = embedQuery,
   filters: Filters = {},
+  minScore = MIN_SCORE,
 ): Promise<ChunkHit[]> {
-  return collapseByGuide(await searchChunks(pool, query, 20, embed, filters));
+  const chunks = await searchChunks(pool, query, 20, embed, filters);
+  return applyThreshold(collapseByGuide(chunks), minScore);
 }

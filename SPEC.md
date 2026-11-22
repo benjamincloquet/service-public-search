@@ -28,7 +28,7 @@ Type a question in everyday French, get up to 5 guides from Service-Public.fr, o
 1. Embed the query with bge-m3 (query-time, inside the API path).
 2. Apply filters inside the SQL query (`WHERE` plus vector ordering), never after fetching results.
 3. Over-fetch (about 20 chunks), keep the best chunk per `doc_id`, return the top 5.
-4. If the best score is below a threshold, return "no good matches". The threshold is tuned with the eval set.
+4. If the best score is below a threshold, return "no good matches". The threshold is 0.5 (cosine similarity of the best guide), tuned with the eval set: off-topic questions top out at 0.43, on-topic ones start at 0.60.
 5. No filter selected means search all audiences and themes.
 
 ## Filters

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { createPool, searchGuides } from "./search";
+import { MIN_SCORE, applyThreshold, createPool, searchGuides } from "./search";
 
 type Question = {
   id: number;
@@ -18,6 +18,7 @@ let hits = 0;
 let total = 0;
 let loadedHits = 0;
 let loadedTotal = 0;
+const offTopic = { passed: 0, total: 0 };
 
 try {
   // The sample holds only part of the dataset, so some expected guides may be
@@ -26,13 +27,19 @@ try {
   const loaded = new Set<string>(rows.map((r) => r.doc_id));
 
   for (const q of questions) {
-    const results = await searchGuides(pool, q.question);
-    const top = results[0]?.score.toFixed(3) ?? "n/a";
+    // Search without the threshold to see the raw top score, then apply it.
+    const raw = await searchGuides(pool, q.question, undefined, {}, -Infinity);
+    const top = raw[0]?.score.toFixed(3) ?? "n/a";
+    const results = applyThreshold(raw);
 
-    // Off-topic questions have no expected guide; they need the no-match
-    // threshold, so they are listed but not scored here.
+    // Off-topic questions have no expected guide: they pass when nothing is returned.
     if (q.expected.length === 0) {
-      console.log(`  --  #${q.id} [${q.kind}] top score ${top}  ${q.question}`);
+      const pass = results.length === 0;
+      offTopic.total++;
+      if (pass) offTopic.passed++;
+      console.log(
+        `${pass ? "pass" : "FAIL"}  #${q.id} [${q.kind}] top score ${top}  ${q.question}`,
+      );
       continue;
     }
 
@@ -62,6 +69,9 @@ for (const [kind, k] of byKind)
   console.log(`${kind.padEnd(10)} ${k.hits}/${k.total}`);
 console.log(
   `hit rate@5 ${hits}/${total} = ${((100 * hits) / total).toFixed(1)}%`,
+);
+console.log(
+  `off-topic returns nothing (threshold ${MIN_SCORE}) ${offTopic.passed}/${offTopic.total}`,
 );
 console.log(
   `  of which questions with at least one expected guide in the database: ${loadedHits}/${loadedTotal}`,
