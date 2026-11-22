@@ -1,4 +1,4 @@
-.PHONY: up down download-data ingest-sample search eval
+.PHONY: up down download-data ingest-sample fixture search eval
 
 up:
 	docker compose up -d --wait
@@ -11,6 +11,10 @@ download-data:
 
 ingest-sample: download-data
 	cd ingest && uv run python ingest.py --sample
+
+# needs TEI running (make up)
+fixture: download-data
+	cd ingest && uv run python fixture.py
 
 search:
 	@test -n "$(Q)" || { echo 'Usage: make search Q="Comment renouveler mon passeport ?"'; exit 1; }
