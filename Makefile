@@ -1,4 +1,4 @@
-.PHONY: up down download-data ingest-sample fixture search eval
+.PHONY: up down download-data ingest-sample fixture query-vectors search eval test
 
 up:
 	docker compose up -d --wait
@@ -22,3 +22,10 @@ search:
 
 eval:
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s eval
+
+# needs TEI running (make up); embeds only questions missing from the cache
+query-vectors:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s query-vectors
+
+test:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s typecheck && npm run -s test

@@ -1,5 +1,5 @@
 import pg from "pg";
-import { EMBEDDING_MODEL, embedQuery } from "./embed.js";
+import { EMBEDDING_MODEL, embedQuery, type Embedder } from "./embed.js";
 
 export type ChunkHit = {
   chunkId: string;
@@ -22,8 +22,9 @@ export async function searchChunks(
   pool: pg.Pool,
   query: string,
   limit = 20,
+  embed: Embedder = embedQuery,
 ): Promise<ChunkHit[]> {
-  const vector = await embedQuery(query);
+  const vector = await embed(query);
   // <=> is cosine distance, so similarity = 1 - distance. pgvector needs the
   // vector as a '[...]' literal.
   const { rows } = await pool.query(
@@ -59,6 +60,10 @@ export function collapseByGuide(hits: ChunkHit[], max = 5): ChunkHit[] {
   return guides;
 }
 
-export async function searchGuides(pool: pg.Pool, query: string): Promise<ChunkHit[]> {
-  return collapseByGuide(await searchChunks(pool, query));
+export async function searchGuides(
+  pool: pg.Pool,
+  query: string,
+  embed: Embedder = embedQuery,
+): Promise<ChunkHit[]> {
+  return collapseByGuide(await searchChunks(pool, query, 20, embed));
 }
