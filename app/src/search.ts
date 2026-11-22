@@ -45,3 +45,20 @@ export async function searchChunks(
     score: Number(r.score),
   }));
 }
+
+// Chunks arrive best-first, so the first chunk seen for a guide is its best.
+export function collapseByGuide(hits: ChunkHit[], max = 5): ChunkHit[] {
+  const seen = new Set<string>();
+  const guides: ChunkHit[] = [];
+  for (const hit of hits) {
+    if (seen.has(hit.docId)) continue;
+    seen.add(hit.docId);
+    guides.push(hit);
+    if (guides.length === max) break;
+  }
+  return guides;
+}
+
+export async function searchGuides(pool: pg.Pool, query: string): Promise<ChunkHit[]> {
+  return collapseByGuide(await searchChunks(pool, query));
+}

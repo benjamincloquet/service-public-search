@@ -21,5 +21,6 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make download-data` | Download the pinned dataset snapshot into `data/` |
 | `make ingest-sample` | Load the first 5,000 chunks into Postgres |
 | `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
+| `make eval` | Run the eval questions through the same search as the app and print hit rate@5 |
 
 Data: [AgentPublic/service-public](https://huggingface.co/datasets/AgentPublic/service-public) (Etalab 2.0), credit Service-Public.fr / DILA.
