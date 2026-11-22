@@ -11,11 +11,13 @@ Type a question in everyday French, get up to 5 guides from Service-Public.fr, o
 - Later: English queries over French results, as a separate group of eval questions to measure the cross-language cost.
 
 ## Data
-- Dataset: `AgentPublic/service-public` on Hugging Face. About 35,850 chunks, 6.74 GB of Parquet, Etalab 2.0 licence. Credit Service-Public.fr / DILA when published.
-- Columns used: `chunk_id`, `doc_id`, `title`, `surtitre`, `theme`, `audience`, `context`, `text`, `introduction`, `url`, `chunk_text`, `chunk_xxh64`, `embeddings_bge-m3`.
+- Dataset: `AgentPublic/service-public` on Hugging Face. Biweekly dated snapshots; one is a single ~190 MB Parquet file (~36,100 chunks, 3,572 guides, 23 distinct themes). Etalab 2.0 licence. Credit Service-Public.fr / DILA when published.
+- Columns used: `chunk_id`, `doc_id`, `title`, `surtitle`, `theme`, `audience`, `context`, `text`, `introduction`, `url`, `chunk_text`, `chunk_xxh64`, `embeddings_bge-m3`.
 - Vectors are stored as strings and must be parsed into float arrays.
 - Not in git: the data is downloaded by a script into a gitignored folder. Postgres data lives in a Docker volume.
-- To verify by looking at rows: whether `theme` holds one value or several; update frequency (not stated on the dataset page).
+- Checked on the `-latest` snapshot downloaded 2026-11-22: `theme` is multi-valued, a comma-joined string with repeats (`Logement, Logement, Baux`); a guide can have up to 9 distinct themes (31% have 2 or more), and 8 guides have none. `audience` is `Particuliers`, `Professionnels` or `Particuliers, Professionnels` (105 guides). Both are constant per guide. Ingestion splits and deduplicates them into `text[]`.
+- `context` is a list of section titles (empty for 3,821 chunks). Extra columns exist (`chunk_index`, `source`, `related_questions`, `web_services`); `surtitle` is one of 3 kinds (Fiche pratique, Question-réponse, Comment faire si...).
+- Updates: a new snapshot folder about every two weeks (`data/service-public-YYYYMMDD/`, plus `-latest`). The download script pins one dated snapshot.
 
 ## Embeddings
 - Model: `BAAI/bge-m3`, 1024 dimensions, no query prefix needed. Queries must use this same model as the dataset.
@@ -30,12 +32,12 @@ Type a question in everyday French, get up to 5 guides from Service-Public.fr, o
 5. No filter selected means search all audiences and themes.
 
 ## Filters
-- `audience` and `theme`: both optional, nothing selected by default.
+- `audience` and `theme`: both optional, nothing selected by default. A guide matches when its array overlaps the selection (`&&`), so a guide tagged `Logement` and `Baux` shows under either.
 - If a filter is active and nothing good matches, say "no good matches in this theme" and offer a "search all themes" button. Never widen the search silently.
 - Invariant (tested): every returned result satisfies the active filters.
 
 ## Results UI
-Each card shows: title (link), `surtitre` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge. Click opens the original `url` in a new tab. Stretch: "N more matches in this guide" expander.
+Each card shows: title (link), `surtitle` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge. Click opens the original `url` in a new tab. Stretch: "N more matches in this guide" expander.
 
 ## Quality and eval
 - About 20 French questions with expected `doc_id`s (a list of acceptable guides per question), written after inspecting the data, plus 3 to 5 off-topic questions that must return no results.
