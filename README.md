@@ -3,7 +3,7 @@
 Semantic search over Service-Public.fr guides. See `SPEC.md` for what is built and why.
 
 ## Requirements
-Docker (with Compose), [uv](https://docs.astral.sh/uv/), curl.
+Docker (with Compose), Node 22, [uv](https://docs.astral.sh/uv/), curl.
 
 ## Setup
 ```sh
@@ -20,5 +20,6 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make down` | Stop the services (data volumes are kept) |
 | `make download-data` | Download the pinned dataset snapshot into `data/` |
 | `make ingest-sample` | Load the first 5,000 chunks into Postgres |
+| `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
 
 Data: [AgentPublic/service-public](https://huggingface.co/datasets/AgentPublic/service-public) (Etalab 2.0), credit Service-Public.fr / DILA.

@@ -1,4 +1,4 @@
-.PHONY: up down download-data ingest-sample
+.PHONY: up down download-data ingest-sample search
 
 up:
 	docker compose up -d --wait
@@ -11,3 +11,7 @@ download-data:
 
 ingest-sample: download-data
 	cd ingest && uv run python ingest.py --sample
+
+search:
+	@test -n "$(Q)" || { echo 'Usage: make search Q="Comment renouveler mon passeport ?"'; exit 1; }
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s search -- "$(Q)"
