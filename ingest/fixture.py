@@ -4,6 +4,7 @@ Keeps, for every eval question, the best chunks of its expected guides plus the
 nearest chunks of other guides (look-alike distractors), then writes them with
 their vectors to fixtures/chunks.jsonl.gz.
 """
+
 import argparse
 import gzip
 import json
@@ -80,19 +81,25 @@ def main():
 
     keep = sorted(select(rows, vectors, questions, qvecs))
     if not MIN_CHUNKS <= len(keep) <= MAX_CHUNKS:
-        raise SystemExit(f"{len(keep)} chunks selected, expected {MIN_CHUNKS}-{MAX_CHUNKS}")
+        raise SystemExit(
+            f"{len(keep)} chunks selected, expected {MIN_CHUNKS}-{MAX_CHUNKS}"
+        )
 
     expected = {d for q in questions for d in q["expected"]}
     kept_docs = {rows[i]["doc_id"] for i in keep}
     if expected - kept_docs:
-        raise SystemExit(f"expected guides missing from the sample: {sorted(expected - kept_docs)}")
+        raise SystemExit(
+            f"expected guides missing from the sample: {sorted(expected - kept_docs)}"
+        )
 
     OUT.parent.mkdir(exist_ok=True)
     # mtime=0 keeps the bytes identical across runs
     with gzip.GzipFile(OUT, "wb", mtime=0) as f:
         for i in keep:
             f.write((json.dumps(rows[i], ensure_ascii=False) + "\n").encode())
-    print(f"{len(keep)} chunks, {len(kept_docs)} guides ({len(expected)} expected) -> {OUT}")
+    print(
+        f"{len(keep)} chunks, {len(kept_docs)} guides ({len(expected)} expected) -> {OUT}"
+    )
 
 
 if __name__ == "__main__":

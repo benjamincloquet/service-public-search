@@ -3,14 +3,14 @@ import type { Embedder } from "./embed";
 import { searchGuides, type ChunkHit, type Filters } from "./search";
 
 export type SearchResponse =
-  | { ok: true; results: ChunkHit[] }
-  | { ok: false; status: 400; error: string };
+  { ok: true; results: ChunkHit[] } | { ok: false; status: 400; error: string };
 
 const MAX_QUERY_LENGTH = 500;
 
 function stringList(value: unknown): string[] | null {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return null;
+  if (!Array.isArray(value) || !value.every((v) => typeof v === "string"))
+    return null;
   return value.filter((v) => v.trim() !== "");
 }
 
@@ -24,12 +24,20 @@ export async function handleSearch(
   const query = typeof input.query === "string" ? input.query.trim() : "";
   if (!query) return { ok: false, status: 400, error: "query is required" };
   if (query.length > MAX_QUERY_LENGTH) {
-    return { ok: false, status: 400, error: `query is longer than ${MAX_QUERY_LENGTH} characters` };
+    return {
+      ok: false,
+      status: 400,
+      error: `query is longer than ${MAX_QUERY_LENGTH} characters`,
+    };
   }
   const audience = stringList(input.audience);
   const theme = stringList(input.theme);
   if (!audience || !theme) {
-    return { ok: false, status: 400, error: "audience and theme must be arrays of strings" };
+    return {
+      ok: false,
+      status: 400,
+      error: "audience and theme must be arrays of strings",
+    };
   }
   const filters: Filters = { audience, theme };
   return { ok: true, results: await searchGuides(pool, query, embed, filters) };

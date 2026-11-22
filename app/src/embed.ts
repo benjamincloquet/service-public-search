@@ -7,7 +7,8 @@ export const EMBEDDING_DIMENSIONS = 1024;
 
 // Anything besides the model name that changes the vector for a given text.
 // Keep the revision in step with compose.yaml; a new value invalidates cached vectors.
-export const EMBEDDING_SETTINGS = "revision=5617a9f61b028005a4858fdac845db406aefb181;normalize=true";
+export const EMBEDDING_SETTINGS =
+  "revision=5617a9f61b028005a4858fdac845db406aefb181;normalize=true";
 
 export type Embedder = (text: string) => Promise<number[]>;
 
@@ -17,7 +18,8 @@ export const embedQuery: Embedder = async (text) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ inputs: text }),
   });
-  if (!res.ok) throw new Error(`TEI /embed failed: ${res.status} ${await res.text()}`);
+  if (!res.ok)
+    throw new Error(`TEI /embed failed: ${res.status} ${await res.text()}`);
   const [vector] = (await res.json()) as number[][];
   return vector;
 };

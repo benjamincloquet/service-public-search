@@ -17,9 +17,20 @@ DEFAULT_PARQUET = (
 DEFAULT_DSN = "postgresql://search:search@localhost:5432/search"
 
 COLUMNS = [
-    "chunk_id", "doc_id", "chunk_index", "chunk_xxh64", "title", "surtitle",
-    "theme", "audience", "context", "url", "introduction", "text",
-    "chunk_text", "embeddings_bge-m3",
+    "chunk_id",
+    "doc_id",
+    "chunk_index",
+    "chunk_xxh64",
+    "title",
+    "surtitle",
+    "theme",
+    "audience",
+    "context",
+    "url",
+    "introduction",
+    "text",
+    "chunk_text",
+    "embeddings_bge-m3",
 ]
 
 INSERT = """
@@ -79,7 +90,9 @@ def to_row(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--parquet", type=Path, default=DEFAULT_PARQUET)
-    ap.add_argument("--sample", action="store_true", help=f"load only the first {SAMPLE_ROWS} rows")
+    ap.add_argument(
+        "--sample", action="store_true", help=f"load only the first {SAMPLE_ROWS} rows"
+    )
     ap.add_argument("--dsn", default=os.environ.get("DATABASE_URL", DEFAULT_DSN))
     args = ap.parse_args()
 
@@ -98,7 +111,9 @@ def main():
                     rows = rows[: limit - loaded]
                 known = existing_hashes(cur, [r["chunk_id"] for r in rows])
                 # skip before to_row: parsing the vector string is the costly part
-                changed = [r for r in rows if known.get(r["chunk_id"]) != r["chunk_xxh64"]]
+                changed = [
+                    r for r in rows if known.get(r["chunk_id"]) != r["chunk_xxh64"]
+                ]
                 cur.executemany(INSERT, [to_row(r) for r in changed])
                 conn.commit()
                 loaded += len(rows)

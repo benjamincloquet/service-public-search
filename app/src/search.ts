@@ -17,7 +17,8 @@ export type Filters = { audience?: string[]; theme?: string[] };
 export function createPool(): pg.Pool {
   return new pg.Pool({
     connectionString:
-      process.env.DATABASE_URL ?? "postgres://search:search@localhost:5432/search",
+      process.env.DATABASE_URL ??
+      "postgres://search:search@localhost:5432/search",
   });
 }
 
@@ -40,7 +41,13 @@ export async function searchChunks(
        AND (cardinality($5::text[]) = 0 OR theme && $5::text[])
      ORDER BY embedding <=> $1::vector
      LIMIT $3`,
-    [`[${vector.join(",")}]`, EMBEDDING_MODEL, limit, filters.audience ?? [], filters.theme ?? []],
+    [
+      `[${vector.join(",")}]`,
+      EMBEDDING_MODEL,
+      limit,
+      filters.audience ?? [],
+      filters.theme ?? [],
+    ],
   );
   return rows.map((r) => ({
     chunkId: r.chunk_id,

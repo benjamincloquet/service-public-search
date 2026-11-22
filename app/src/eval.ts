@@ -58,8 +58,11 @@ try {
 }
 
 console.log();
-for (const [kind, k] of byKind) console.log(`${kind.padEnd(10)} ${k.hits}/${k.total}`);
-console.log(`hit rate@5 ${hits}/${total} = ${((100 * hits) / total).toFixed(1)}%`);
+for (const [kind, k] of byKind)
+  console.log(`${kind.padEnd(10)} ${k.hits}/${k.total}`);
+console.log(
+  `hit rate@5 ${hits}/${total} = ${((100 * hits) / total).toFixed(1)}%`,
+);
 console.log(
   `  of which questions with at least one expected guide in the database: ${loadedHits}/${loadedTotal}`,
 );

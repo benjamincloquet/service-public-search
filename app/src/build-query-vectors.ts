@@ -13,14 +13,19 @@ const questions: { question: string }[] = JSON.parse(
 );
 
 const existing = new Map(
-  (await loadQueryVectors()).map((e) => [cacheKey(e.model, e.settings, e.text), e]),
+  (await loadQueryVectors()).map((e) => [
+    cacheKey(e.model, e.settings, e.text),
+    e,
+  ]),
 );
 
 // Rebuilt from the current questions, so removed or reworded ones drop out.
 const entries: CacheEntry[] = [];
 let embedded = 0;
 for (const { question } of questions) {
-  const kept = existing.get(cacheKey(EMBEDDING_MODEL, EMBEDDING_SETTINGS, question));
+  const kept = existing.get(
+    cacheKey(EMBEDDING_MODEL, EMBEDDING_SETTINGS, question),
+  );
   if (kept) {
     entries.push(kept);
     continue;
