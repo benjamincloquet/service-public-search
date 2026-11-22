@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { fakeEmbedder } from "./embed.js";
+import { cachedEmbedder, loadQueryVectors } from "./query-cache.js";
+import { searchChunks, searchGuides } from "./search.js";
+import { startTestDb, type TestDb } from "./test-db.js";
+
+type Question = { id: number; kind: string; question: string; expected: string[] };
+
+let db: TestDb;
+let questions: Question[];
+let embed: ReturnType<typeof cachedEmbedder>;
+
+before(async () => {
+  questions = JSON.parse(
+    await readFile(new URL("../../eval/questions.json", import.meta.url), "utf8"),
+  );
+  embed = cachedEmbedder(await loadQueryVectors());
+  db = await startTestDb();
+}, { timeout: 120_000 });
+
+after(async () => {
+  await db?.stop();
+});
+
+test("fixture is loaded", async () => {
+  const { rows } = await db.pool.query(
+    "SELECT count(*)::int AS chunks, count(DISTINCT doc_id)::int AS guides FROM chunks",
+  );
+  assert.ok(rows[0].chunks >= 200 && rows[0].chunks <= 500, `chunks: ${rows[0].chunks}`);
+  assert.ok(rows[0].guides > 20);
+});
+
+test("chunks come back best-first, limited, with cosine scores", async () => {
+  const hits = await searchChunks(db.pool, questions[0].question, 20, embed);
+  assert.equal(hits.length, 20);
+  for (let i = 1; i < hits.length; i++) assert.ok(hits[i - 1].score >= hits[i].score);
+  assert.ok(hits.every((h) => h.score <= 1 && h.score > -1));
+});
+
+test("guide search returns at most 5 results, one per guide", async () => {
+  for (const q of questions) {
+    const guides = await searchGuides(db.pool, q.question, embed);
+    assert.ok(guides.length <= 5, q.question);
+    assert.equal(new Set(guides.map((g) => g.docId)).size, guides.length, q.question);
+  }
+});
+
+test("each guide result is its best-scoring chunk", async () => {
+  const q = questions[0].question;
+  const chunks = await searchChunks(db.pool, q, 20, embed);
+  for (const guide of await searchGuides(db.pool, q, embed)) {
+    const best = Math.max(...chunks.filter((c) => c.docId === guide.docId).map((c) => c.score));
+    assert.equal(guide.score, best);
+  }
+});
+
+test("every on-topic eval question finds an expected guide in the top 5", async () => {
+  // Fixture scores are inflated (few distractors): this proves the plumbing works,
+  // not that search quality is good.
+  for (const q of questions.filter((q) => q.expected.length > 0)) {
+    const guides = await searchGuides(db.pool, q.question, embed);
+    assert.ok(
+      guides.some((g) => q.expected.includes(g.docId)),
+      `#${q.id} ${q.question}: got ${guides.map((g) => g.docId).join(",")}`,
+    );
+  }
+});
+
+test("search only compares vectors from the current embedding model", async () => {
+  await db.pool.query("UPDATE chunks SET embedding_model = 'other-model'");
+  try {
+    assert.deepEqual(await searchChunks(db.pool, questions[0].question, 20, embed), []);
+  } finally {
+    await db.pool.query("UPDATE chunks SET embedding_model = 'BAAI/bge-m3'");
+  }
+});
+
+test("a different query gives a different ranking (fake embedder)", async () => {
+  const a = await searchChunks(db.pool, "alpha", 5, fakeEmbedder);
+  const b = await searchChunks(db.pool, "beta", 5, fakeEmbedder);
+  assert.equal(a.length, 5);
+  assert.notDeepEqual(a.map((h) => h.chunkId), b.map((h) => h.chunkId));
+});
