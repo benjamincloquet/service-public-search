@@ -1,4 +1,4 @@
-import { createPool, searchChunks } from "./search";
+import { createPool, search } from "./search";
 
 const args = process.argv.slice(2);
 const query = args.join(" ").trim();
@@ -11,7 +11,13 @@ if (!query) {
 
 const pool = createPool();
 try {
-  for (const hit of await searchChunks(pool, query)) {
+  const outcome = await search(pool, query);
+  if (outcome.empty) {
+    console.log(
+      `No results (${outcome.empty}, top score ${outcome.topScore?.toFixed(3) ?? "n/a"})`,
+    );
+  }
+  for (const hit of outcome.results) {
     const section = hit.context.length ? ` > ${hit.context.join(" > ")}` : "";
     const snippet = hit.text.replace(/\s+/g, " ").slice(0, 160);
     console.log(

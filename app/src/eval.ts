@@ -1,10 +1,5 @@
 import { readFile } from "node:fs/promises";
-import {
-  MIN_SCORE,
-  applyThreshold,
-  createPool,
-  searchDocuments,
-} from "./search";
+import { MIN_SCORE, createPool, search } from "./search";
 
 type Question = {
   id: number;
@@ -32,16 +27,8 @@ try {
   const loaded = new Set<string>(rows.map((r) => r.doc_id));
 
   for (const q of questions) {
-    // Search without the threshold to see the raw top score, then apply it.
-    const raw = await searchDocuments(
-      pool,
-      q.question,
-      undefined,
-      {},
-      -Infinity,
-    );
-    const top = raw[0]?.score.toFixed(3) ?? "n/a";
-    const results = applyThreshold(raw);
+    const { results, topScore } = await search(pool, q.question);
+    const top = topScore?.toFixed(3) ?? "n/a";
 
     // Off-topic questions have no expected document: they pass when nothing is returned.
     if (q.expected.length === 0) {

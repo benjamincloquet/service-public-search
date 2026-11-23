@@ -1,9 +1,9 @@
 import type pg from "pg";
 import type { Embedder } from "./embed";
-import { searchDocuments, type ChunkHit, type Filters } from "./search";
+import { search, type Filters, type SearchOutcome } from "./search";
 
 export type SearchResponse =
-  { ok: true; results: ChunkHit[] } | { ok: false; status: 400; error: string };
+  ({ ok: true } & SearchOutcome) | { ok: false; status: 400; error: string };
 
 const MAX_QUERY_LENGTH = 500;
 
@@ -40,8 +40,5 @@ export async function handleSearch(
     };
   }
   const filters: Filters = { audience, theme };
-  return {
-    ok: true,
-    results: await searchDocuments(pool, query, embed, filters),
-  };
+  return { ok: true, ...(await search(pool, query, { embed, filters })) };
 }

@@ -22,14 +22,53 @@ export function createPool(): pg.Pool {
   });
 }
 
-export async function searchChunks(
+const OVER_FETCH = 20;
+const MAX_RESULTS = 5;
+
+// bge-m3 cosine scores on the full dataset: off-topic questions top out near
+// 0.43, on-topic ones start near 0.60.
+export const MIN_SCORE = 0.5;
+
+export type SearchOptions = {
+  embed?: Embedder;
+  filters?: Filters;
+  minScore?: number;
+};
+
+// An empty list has two causes the UI words differently: the Filters left no
+// chunk to compare, or the best Document scored below the threshold.
+export type SearchOutcome =
+  | { results: ChunkHit[]; topScore: number; empty: null }
+  | { results: []; topScore: number; empty: "no-good-matches" }
+  | { results: []; topScore: null; empty: "nothing-matches-filters" };
+
+export async function search(
   pool: pg.Pool,
   query: string,
-  limit = 20,
-  embed: Embedder = embedQuery,
-  filters: Filters = {},
+  {
+    embed = embedQuery,
+    filters = {},
+    minScore = MIN_SCORE,
+  }: SearchOptions = {},
+): Promise<SearchOutcome> {
+  const chunks = await fetchChunks(pool, await embed(query), filters);
+  const documents = collapseByDocument(chunks);
+  if (documents.length === 0) {
+    return { results: [], topScore: null, empty: "nothing-matches-filters" };
+  }
+  // Documents arrive best-first: if the best one is too weak, nothing is a good match.
+  const topScore = documents[0].score;
+  if (topScore < minScore) {
+    return { results: [], topScore, empty: "no-good-matches" };
+  }
+  return { results: documents, topScore, empty: null };
+}
+
+async function fetchChunks(
+  pool: pg.Pool,
+  vector: number[],
+  filters: Filters,
 ): Promise<ChunkHit[]> {
-  const vector = await embed(query);
   // <=> is cosine distance, so similarity = 1 - distance. pgvector needs the
   // vector as a '[...]' literal.
   const { rows } = await pool.query(
@@ -44,7 +83,7 @@ export async function searchChunks(
     [
       `[${vector.join(",")}]`,
       EMBEDDING_MODEL,
-      limit,
+      OVER_FETCH,
       filters.audience ?? [],
       filters.theme ?? [],
     ],
@@ -61,39 +100,14 @@ export async function searchChunks(
 }
 
 // Chunks arrive best-first, so the first chunk seen for a document is its best.
-export function collapseByDocument(hits: ChunkHit[], max = 5): ChunkHit[] {
+function collapseByDocument(hits: ChunkHit[]): ChunkHit[] {
   const seen = new Set<string>();
   const documents: ChunkHit[] = [];
   for (const hit of hits) {
     if (seen.has(hit.docId)) continue;
     seen.add(hit.docId);
     documents.push(hit);
-    if (documents.length === max) break;
+    if (documents.length === MAX_RESULTS) break;
   }
   return documents;
-}
-
-// bge-m3 cosine scores on the full dataset: off-topic questions top out near
-// 0.43, on-topic ones start near 0.60.
-export const MIN_SCORE = 0.5;
-
-// Documents arrive best-first: if the best one is too weak, nothing is a good match.
-export function applyThreshold(
-  documents: ChunkHit[],
-  minScore = MIN_SCORE,
-): ChunkHit[] {
-  return documents.length > 0 && documents[0].score >= minScore
-    ? documents
-    : [];
-}
-
-export async function searchDocuments(
-  pool: pg.Pool,
-  query: string,
-  embed: Embedder = embedQuery,
-  filters: Filters = {},
-  minScore = MIN_SCORE,
-): Promise<ChunkHit[]> {
-  const chunks = await searchChunks(pool, query, 20, embed, filters);
-  return applyThreshold(collapseByDocument(chunks), minScore);
 }

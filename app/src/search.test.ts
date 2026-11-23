@@ -4,13 +4,8 @@ import { after, before, test } from "node:test";
 import { fakeEmbedder } from "./embed";
 import { cachedEmbedder, loadQueryVectors } from "./query-cache";
 import { handleSearch } from "./api";
-import {
-  applyThreshold,
-  searchChunks,
-  searchDocuments,
-  type ChunkHit,
-  type Filters,
-} from "./search";
+import { EMBEDDING_MODEL } from "./embed";
+import { search, type Filters } from "./search";
 import { startTestDb, type TestDb } from "./test-db";
 
 type Question = {
@@ -53,34 +48,40 @@ test("fixture is loaded", async () => {
   assert.ok(rows[0].documents > 20);
 });
 
-test("chunks come back best-first, limited, with cosine scores", async () => {
-  const hits = await searchChunks(db.pool, questions[0].question, 20, embed);
-  assert.equal(hits.length, 20);
-  for (let i = 1; i < hits.length; i++)
-    assert.ok(hits[i - 1].score >= hits[i].score);
-  assert.ok(hits.every((h) => h.score <= 1 && h.score > -1));
+test("results come back best-first with cosine scores", async () => {
+  const { results, topScore } = await search(db.pool, questions[0].question, {
+    embed,
+  });
+  assert.ok(results.length > 0);
+  assert.equal(topScore, results[0].score);
+  for (let i = 1; i < results.length; i++)
+    assert.ok(results[i - 1].score >= results[i].score);
+  assert.ok(results.every((h) => h.score <= 1 && h.score > -1));
 });
 
-test("document search returns at most 5 results, one per document", async () => {
+test("search returns at most 5 results, one per document", async () => {
   for (const q of questions) {
-    const documents = await searchDocuments(db.pool, q.question, embed);
-    assert.ok(documents.length <= 5, q.question);
+    const { results } = await search(db.pool, q.question, { embed });
+    assert.ok(results.length <= 5, q.question);
     assert.equal(
-      new Set(documents.map((g) => g.docId)).size,
-      documents.length,
+      new Set(results.map((g) => g.docId)).size,
+      results.length,
       q.question,
     );
   }
 });
 
-test("each document result is its best-scoring chunk", async () => {
+test("each result is its document's best-scoring chunk", async () => {
   const q = questions[0].question;
-  const chunks = await searchChunks(db.pool, q, 20, embed);
-  for (const document of await searchDocuments(db.pool, q, embed)) {
-    const best = Math.max(
-      ...chunks.filter((c) => c.docId === document.docId).map((c) => c.score),
+  const vector = await embed(q);
+  const { results } = await search(db.pool, q, { embed });
+  for (const result of results) {
+    const { rows } = await db.pool.query(
+      `SELECT max(1 - (embedding <=> $1::vector)) AS best
+       FROM chunks WHERE doc_id = $2 AND embedding_model = $3`,
+      [`[${vector.join(",")}]`, result.docId, EMBEDDING_MODEL],
     );
-    assert.equal(document.score, best);
+    assert.ok(Math.abs(result.score - Number(rows[0].best)) < 1e-9);
   }
 });
 
@@ -88,10 +89,10 @@ test("every on-topic eval question finds an expected document in the top 5", asy
   // Fixture scores are inflated (few distractors): this proves the plumbing works,
   // not that search quality is good.
   for (const q of questions.filter((q) => q.expected.length > 0)) {
-    const documents = await searchDocuments(db.pool, q.question, embed);
+    const { results } = await search(db.pool, q.question, { embed });
     assert.ok(
-      documents.some((g) => q.expected.includes(g.docId)),
-      `#${q.id} ${q.question}: got ${documents.map((g) => g.docId).join(",")}`,
+      results.some((g) => q.expected.includes(g.docId)),
+      `#${q.id} ${q.question}: got ${results.map((g) => g.docId).join(",")}`,
     );
   }
 });
@@ -99,49 +100,42 @@ test("every on-topic eval question finds an expected document in the top 5", asy
 test("search only compares vectors from the current embedding model", async () => {
   await db.pool.query("UPDATE chunks SET embedding_model = 'other-model'");
   try {
-    assert.deepEqual(
-      await searchChunks(db.pool, questions[0].question, 20, embed),
-      [],
-    );
+    const outcome = await search(db.pool, questions[0].question, { embed });
+    assert.equal(outcome.empty, "nothing-matches-filters");
   } finally {
     await db.pool.query("UPDATE chunks SET embedding_model = 'BAAI/bge-m3'");
   }
 });
 
 test("a different query gives a different ranking (fake embedder)", async () => {
-  const a = await searchChunks(db.pool, "alpha", 5, fakeEmbedder);
-  const b = await searchChunks(db.pool, "beta", 5, fakeEmbedder);
-  assert.equal(a.length, 5);
+  const options = { embed: fakeEmbedder, minScore: -1 };
+  const a = await search(db.pool, "alpha", options);
+  const b = await search(db.pool, "beta", options);
+  assert.equal(a.results.length, 5);
   assert.notDeepEqual(
-    a.map((h) => h.chunkId),
-    b.map((h) => h.chunkId),
+    a.results.map((h) => h.chunkId),
+    b.results.map((h) => h.chunkId),
   );
 });
 
-test("filters are applied in SQL: a filtered search still returns a full page of chunks", async () => {
+test("filters are applied in SQL: a filtered search still returns a full page", async () => {
   const { rows } = await db.pool.query(
     `SELECT theme[1] AS theme FROM chunks WHERE cardinality(theme) > 0
-     GROUP BY theme[1] ORDER BY count(*) DESC LIMIT 1`,
+     GROUP BY theme[1] ORDER BY count(DISTINCT doc_id) DESC LIMIT 1`,
   );
   const theme = rows[0].theme as string;
-  const hits = await searchChunks(db.pool, questions[0].question, 20, embed, {
-    theme: [theme],
+  const { results } = await search(db.pool, questions[0].question, {
+    embed,
+    filters: { theme: [theme] },
+    minScore: -1,
   });
-  // Post-filtering the unfiltered top 20 would usually leave fewer than 20.
-  assert.equal(hits.length, 20);
-  const ids = hits.map((h) => h.chunkId);
+  // Post-filtering the unfiltered top 20 chunks would usually leave fewer than 5 documents.
+  assert.equal(results.length, 5);
   const { rows: matching } = await db.pool.query(
     "SELECT count(*)::int AS n FROM chunks WHERE chunk_id = ANY($1) AND theme && $2::text[]",
-    [ids, [theme]],
+    [results.map((h) => h.chunkId), [theme]],
   );
-  assert.equal(matching[0].n, 20);
-});
-
-test("a filter that matches nothing returns no chunks", async () => {
-  const hits = await searchChunks(db.pool, questions[0].question, 20, embed, {
-    theme: ["no-such-theme"],
-  });
-  assert.deepEqual(hits, []);
+  assert.equal(matching[0].n, 5);
 });
 
 test("handleSearch validates input and applies filters", async () => {
@@ -160,24 +154,56 @@ test("handleSearch validates input and applies filters", async () => {
     { query: q, audience: ["no-such-audience"] },
     embed,
   );
-  assert.deepEqual(none, { ok: true, results: [] });
+  assert.deepEqual(none, {
+    ok: true,
+    results: [],
+    topScore: null,
+    empty: "nothing-matches-filters",
+  });
   const all = await handleSearch(db.pool, { query: q }, embed);
   assert.ok(all.ok && all.results.length > 0 && all.results.length <= 5);
 });
 
 test("off-topic questions return nothing, on-topic ones return documents", async () => {
   for (const q of questions) {
-    const documents = await searchDocuments(db.pool, q.question, embed);
-    if (q.expected.length === 0) assert.deepEqual(documents, [], q.question);
-    else assert.ok(documents.length > 0, q.question);
+    const { results } = await search(db.pool, q.question, { embed });
+    if (q.expected.length === 0) assert.deepEqual(results, [], q.question);
+    else assert.ok(results.length > 0, q.question);
   }
 });
 
-test("the threshold looks at the best document only", () => {
-  const hit = (score: number) => ({ score }) as ChunkHit;
-  assert.deepEqual(applyThreshold([], 0.5), []);
-  assert.deepEqual(applyThreshold([hit(0.49), hit(0.3)], 0.5), []);
-  assert.equal(applyThreshold([hit(0.5), hit(0.3)], 0.5).length, 2);
+test("no good matches and a filter matching nothing are told apart", async () => {
+  const q = questions[0].question;
+  const found = await search(db.pool, q, { embed });
+  assert.ok(found.empty === null);
+
+  // Same query, threshold just above the best score: chunks exist but none is good enough.
+  const weak = await search(db.pool, q, {
+    embed,
+    minScore: found.topScore + 1e-6,
+  });
+  assert.equal(weak.empty, "no-good-matches");
+  assert.deepEqual(weak.results, []);
+  assert.equal(weak.topScore, found.topScore);
+
+  const filtered = await search(db.pool, q, {
+    embed,
+    filters: { theme: ["no-such-theme"] },
+  });
+  assert.equal(filtered.empty, "nothing-matches-filters");
+  assert.deepEqual(filtered.results, []);
+  assert.equal(filtered.topScore, null);
+});
+
+test("the threshold looks at the best document only", async () => {
+  const q = questions[0].question;
+  const { results } = await search(db.pool, q, { embed });
+  assert.ok(results.length > 1 && results[1].score < results[0].score);
+  const atBest = await search(db.pool, q, {
+    embed,
+    minScore: results[0].score,
+  });
+  assert.equal(atBest.results.length, results.length);
 });
 
 test("every result satisfies the active filters", async () => {
@@ -201,14 +227,12 @@ test("every result satisfies the active filters", async () => {
   let checked = 0;
   for (const filters of filterSets) {
     for (const q of questions) {
-      // No threshold: we want results to check even for weak matches.
-      const documents = await searchDocuments(
-        db.pool,
-        q.question,
+      // Cosine scores are above -1: no threshold, so weak matches are checked too.
+      const { results: documents } = await search(db.pool, q.question, {
         embed,
         filters,
-        -Infinity,
-      );
+        minScore: -1,
+      });
       if (documents.length === 0) continue;
       const { rows } = await db.pool.query(
         `SELECT count(*)::int AS n FROM chunks
@@ -239,13 +263,18 @@ test("a filter that matches nothing gives the empty state", async () => {
       { audience: ["no-such-audience"] },
       { audience: ["Particuliers"], theme: ["no-such-theme"] },
     ]) {
+      const expected = {
+        results: [],
+        topScore: null,
+        empty: "nothing-matches-filters",
+      };
       assert.deepEqual(
-        await searchDocuments(db.pool, q.question, embed, filters, -Infinity),
-        [],
+        await search(db.pool, q.question, { embed, filters }),
+        expected,
       );
       assert.deepEqual(
         await handleSearch(db.pool, { query: q.question, ...filters }, embed),
-        { ok: true, results: [] },
+        { ok: true, ...expected },
       );
     }
   }
