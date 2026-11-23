@@ -26,3 +26,17 @@ Keep them concise, no slop.
 - Work one task at a time and stop for review after each. Do not run ahead to the next task.
 - Run the relevant tests before closing an issue.
 - The user is learning retrieval, filtering and evaluation: explain choices, don't just implement.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `benjamincloquet/service-public-search`, via `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root; no ADR folder. See `docs/agents/domain.md`.
