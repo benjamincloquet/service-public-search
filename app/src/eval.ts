@@ -1,5 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { MIN_SCORE, applyThreshold, createPool, searchGuides } from "./search";
+import {
+  MIN_SCORE,
+  applyThreshold,
+  createPool,
+  searchDocuments,
+} from "./search";
 
 type Question = {
   id: number;
@@ -21,18 +26,24 @@ let loadedTotal = 0;
 const offTopic = { passed: 0, total: 0 };
 
 try {
-  // The sample holds only part of the dataset, so some expected guides may be
+  // The sample holds only part of the dataset, so some expected documents may be
   // missing from the database. Those questions cannot hit whatever the search does.
   const { rows } = await pool.query("SELECT DISTINCT doc_id FROM chunks");
   const loaded = new Set<string>(rows.map((r) => r.doc_id));
 
   for (const q of questions) {
     // Search without the threshold to see the raw top score, then apply it.
-    const raw = await searchGuides(pool, q.question, undefined, {}, -Infinity);
+    const raw = await searchDocuments(
+      pool,
+      q.question,
+      undefined,
+      {},
+      -Infinity,
+    );
     const top = raw[0]?.score.toFixed(3) ?? "n/a";
     const results = applyThreshold(raw);
 
-    // Off-topic questions have no expected guide: they pass when nothing is returned.
+    // Off-topic questions have no expected document: they pass when nothing is returned.
     if (q.expected.length === 0) {
       const pass = results.length === 0;
       offTopic.total++;
@@ -74,5 +85,5 @@ console.log(
   `off-topic returns nothing (threshold ${MIN_SCORE}) ${offTopic.passed}/${offTopic.total}`,
 );
 console.log(
-  `  of which questions with at least one expected guide in the database: ${loadedHits}/${loadedTotal}`,
+  `  of which questions with at least one expected document in the database: ${loadedHits}/${loadedTotal}`,
 );

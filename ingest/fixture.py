@@ -1,7 +1,7 @@
 """Build the committed test fixture from the sample rows of the dataset.
 
-Keeps, for every eval question, the best chunks of its expected guides plus the
-nearest chunks of other guides (look-alike distractors), then writes them with
+Keeps, for every eval question, the best chunks of its expected documents plus the
+nearest chunks of other documents (look-alike distractors), then writes them with
 their vectors to fixtures/chunks.jsonl.gz.
 """
 
@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "eval/questions.json"
 OUT = ROOT / "fixtures/chunks.jsonl.gz"
 
-CHUNKS_PER_EXPECTED_GUIDE = 6
+CHUNKS_PER_EXPECTED_DOCUMENT = 6
 DISTRACTORS_PER_QUESTION = 8
-CHUNKS_PER_DISTRACTOR_GUIDE = 2
+CHUNKS_PER_DISTRACTOR_DOCUMENT = 2
 MIN_CHUNKS, MAX_CHUNKS = 200, 500
 
 
@@ -49,18 +49,18 @@ def select(rows, vectors, questions, qvecs):
         expected = np.isin(doc_ids, q["expected"])
         order = np.argsort(-sim, kind="stable")
 
-        per_guide = {}
+        per_document = {}
         for i in order[expected[order]]:
-            if per_guide.get(doc_ids[i], 0) < CHUNKS_PER_EXPECTED_GUIDE:
-                per_guide[doc_ids[i]] = per_guide.get(doc_ids[i], 0) + 1
+            if per_document.get(doc_ids[i], 0) < CHUNKS_PER_EXPECTED_DOCUMENT:
+                per_document[doc_ids[i]] = per_document.get(doc_ids[i], 0) + 1
                 keep.add(int(i))
 
-        per_guide, taken = {}, 0
+        per_document, taken = {}, 0
         for i in order[~expected[order]]:
             if taken == DISTRACTORS_PER_QUESTION:
                 break
-            if per_guide.get(doc_ids[i], 0) < CHUNKS_PER_DISTRACTOR_GUIDE:
-                per_guide[doc_ids[i]] = per_guide.get(doc_ids[i], 0) + 1
+            if per_document.get(doc_ids[i], 0) < CHUNKS_PER_DISTRACTOR_DOCUMENT:
+                per_document[doc_ids[i]] = per_document.get(doc_ids[i], 0) + 1
                 keep.add(int(i))
                 taken += 1
     return keep
@@ -89,7 +89,7 @@ def main():
     kept_docs = {rows[i]["doc_id"] for i in keep}
     if expected - kept_docs:
         raise SystemExit(
-            f"expected guides missing from the sample: {sorted(expected - kept_docs)}"
+            f"expected documents missing from the sample: {sorted(expected - kept_docs)}"
         )
 
     OUT.parent.mkdir(exist_ok=True)
@@ -98,7 +98,7 @@ def main():
         for i in keep:
             f.write((json.dumps(rows[i], ensure_ascii=False) + "\n").encode())
     print(
-        f"{len(keep)} chunks, {len(kept_docs)} guides ({len(expected)} expected) -> {OUT}"
+        f"{len(keep)} chunks, {len(kept_docs)} documents ({len(expected)} expected) -> {OUT}"
     )
 
 

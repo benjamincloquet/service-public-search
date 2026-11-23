@@ -1,6 +1,6 @@
 import type pg from "pg";
 import type { Embedder } from "./embed";
-import { searchGuides, type ChunkHit, type Filters } from "./search";
+import { searchDocuments, type ChunkHit, type Filters } from "./search";
 
 export type SearchResponse =
   { ok: true; results: ChunkHit[] } | { ok: false; status: 400; error: string };
@@ -40,5 +40,8 @@ export async function handleSearch(
     };
   }
   const filters: Filters = { audience, theme };
-  return { ok: true, results: await searchGuides(pool, query, embed, filters) };
+  return {
+    ok: true,
+    results: await searchDocuments(pool, query, embed, filters),
+  };
 }

@@ -11,7 +11,7 @@ export type ChunkHit = {
   score: number;
 };
 
-// Empty or missing means "no filter". A guide matches when its array overlaps the selection.
+// Empty or missing means "no filter". A document matches when its array overlaps the selection.
 export type Filters = { audience?: string[]; theme?: string[] };
 
 export function createPool(): pg.Pool {
@@ -60,32 +60,34 @@ export async function searchChunks(
   }));
 }
 
-// Chunks arrive best-first, so the first chunk seen for a guide is its best.
-export function collapseByGuide(hits: ChunkHit[], max = 5): ChunkHit[] {
+// Chunks arrive best-first, so the first chunk seen for a document is its best.
+export function collapseByDocument(hits: ChunkHit[], max = 5): ChunkHit[] {
   const seen = new Set<string>();
-  const guides: ChunkHit[] = [];
+  const documents: ChunkHit[] = [];
   for (const hit of hits) {
     if (seen.has(hit.docId)) continue;
     seen.add(hit.docId);
-    guides.push(hit);
-    if (guides.length === max) break;
+    documents.push(hit);
+    if (documents.length === max) break;
   }
-  return guides;
+  return documents;
 }
 
 // bge-m3 cosine scores on the full dataset: off-topic questions top out near
 // 0.43, on-topic ones start near 0.60.
 export const MIN_SCORE = 0.5;
 
-// Guides arrive best-first: if the best one is too weak, nothing is a good match.
+// Documents arrive best-first: if the best one is too weak, nothing is a good match.
 export function applyThreshold(
-  guides: ChunkHit[],
+  documents: ChunkHit[],
   minScore = MIN_SCORE,
 ): ChunkHit[] {
-  return guides.length > 0 && guides[0].score >= minScore ? guides : [];
+  return documents.length > 0 && documents[0].score >= minScore
+    ? documents
+    : [];
 }
 
-export async function searchGuides(
+export async function searchDocuments(
   pool: pg.Pool,
   query: string,
   embed: Embedder = embedQuery,
@@ -93,5 +95,5 @@ export async function searchGuides(
   minScore = MIN_SCORE,
 ): Promise<ChunkHit[]> {
   const chunks = await searchChunks(pool, query, 20, embed, filters);
-  return applyThreshold(collapseByGuide(chunks), minScore);
+  return applyThreshold(collapseByDocument(chunks), minScore);
 }
