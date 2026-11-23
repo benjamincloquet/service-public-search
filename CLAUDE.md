@@ -12,7 +12,9 @@ A root `Makefile` is the one place for commands (`make ingest-sample`, `make eva
 
 ## Tasks
 - Tasks are GitHub Issues (repo `benjamincloquet/service-public-search`, private), managed with `gh`.
-- One parent issue per milestone; tasks are child issues of about 1-3 hours, each with a clear "done when".
+- One parent issue per milestone; tasks are child issues of about 1-3 hours, each with a clear "done when" that names a check to run (a command or a test), not only what should exist.
+- Express structure with GitHub's native links, never with body text: a task is a sub-issue of its milestone (`gh issue create --parent <n>`), and ordering is a blocked-by link (`--blocked-by <n>`). No "Part of #n" lines, no checkbox task lists. Start only a task that is open and has no open blocker.
+- A follow-up that surfaces while working ("re-check later", "revisit if...") becomes its own issue before the current one is closed, and the closing comment links it. Housekeeping that fits no milestone is created without a parent.
 - Decisions are logged in the issue that made them. If a decision changes the spec, edit `SPEC.md` in the same commit. No ADR folder.
 - Milestone 0 is a TEI smoke test with a recorded go/no-go. Do it before anything else.
 
