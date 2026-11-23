@@ -1,9 +1,9 @@
-# SPEC: Semantic search over Service-Public.fr guides
+# SPEC: Semantic search over Service-Public.fr documents
 
-A practice project: a French-language search box that returns the top 5 relevant guides, with optional hard filters. Solo project, built to learn retrieval, filtering and evaluation. Keep this file to one page and update it as decisions change.
+A practice project: a French-language search box that returns the top 5 relevant documents, with optional hard filters. Solo project, built to learn retrieval, filtering and evaluation. Keep this file to one page and update it as decisions change.
 
 ## Goal
-Type a question in everyday French, get up to 5 guides from Service-Public.fr, one result per guide, each linking to the original article. No chat, no streaming, no answer generation.
+Type a question in everyday French, get up to 5 documents from Service-Public.fr, one result per document, each linking to the original article. No chat, no streaming, no answer generation.
 
 ## Scope
 - In: semantic search, optional `audience` and `theme` filters, "no good matches" state, eval set, Docker-based setup.
@@ -11,11 +11,11 @@ Type a question in everyday French, get up to 5 guides from Service-Public.fr, o
 - Later: English queries over French results, as a separate group of eval questions to measure the cross-language cost.
 
 ## Data
-- Dataset: `AgentPublic/service-public` on Hugging Face. Biweekly dated snapshots; one is a single ~190 MB Parquet file (~36,100 chunks, 3,572 guides, 23 distinct themes). Etalab 2.0 licence. Credit Service-Public.fr / DILA when published.
+- Dataset: `AgentPublic/service-public` on Hugging Face. Biweekly dated snapshots; one is a single ~190 MB Parquet file (~36,100 chunks, 3,572 documents, 23 distinct themes). Etalab 2.0 licence. Credit Service-Public.fr / DILA when published.
 - Columns used: `chunk_id`, `doc_id`, `title`, `surtitle`, `theme`, `audience`, `context`, `text`, `introduction`, `url`, `chunk_text`, `chunk_xxh64`, `embeddings_bge-m3`.
 - Vectors are stored as strings and must be parsed into float arrays.
 - Not in git: the data is downloaded by a script into a gitignored folder. Postgres data lives in a Docker volume.
-- Checked on the `-latest` snapshot downloaded 2026-11-22: `theme` is multi-valued, a comma-joined string with repeats (`Logement, Logement, Baux`); a guide can have up to 9 distinct themes (31% have 2 or more), and 8 guides have none. `audience` is `Particuliers`, `Professionnels` or `Particuliers, Professionnels` (105 guides). Both are constant per guide. Ingestion splits and deduplicates them into `text[]`.
+- Checked on the `-latest` snapshot downloaded 2026-11-22: `theme` is multi-valued, a comma-joined string with repeats (`Logement, Logement, Baux`); a document can have up to 9 distinct themes (31% have 2 or more), and 8 documents have none. `audience` is `Particuliers`, `Professionnels` or `Particuliers, Professionnels` (105 documents). Both are constant per document. Ingestion splits and deduplicates them into `text[]`.
 - `context` is a list of section titles (empty for 3,821 chunks). Extra columns exist (`chunk_index`, `source`, `related_questions`, `web_services`); `surtitle` is one of 3 kinds (Fiche pratique, Question-réponse, Comment faire si...).
 - Updates: a new snapshot folder about every two weeks (`data/service-public-YYYYMMDD/`, plus `-latest`). The download script pins one dated snapshot.
 
@@ -28,25 +28,25 @@ Type a question in everyday French, get up to 5 guides from Service-Public.fr, o
 1. Embed the query with bge-m3 (query-time, inside the API path).
 2. Apply filters inside the SQL query (`WHERE` plus vector ordering), never after fetching results.
 3. Over-fetch (about 20 chunks), keep the best chunk per `doc_id`, return the top 5.
-4. If the best score is below a threshold, return "no good matches". The threshold is 0.5 (cosine similarity of the best guide), tuned with the eval set: off-topic questions top out at 0.43, on-topic ones start at 0.60.
+4. If the best score is below a threshold, return "no good matches". The threshold is 0.5 (cosine similarity of the best document), tuned with the eval set: off-topic questions top out at 0.43, on-topic ones start at 0.60.
 5. No filter selected means search all audiences and themes.
 
 ## Filters
-- `audience` and `theme`: both optional, nothing selected by default. A guide matches when its array overlaps the selection (`&&`), so a guide tagged `Logement` and `Baux` shows under either.
+- `audience` and `theme`: both optional, nothing selected by default. A document matches when its array overlaps the selection (`&&`), so a document tagged `Logement` and `Baux` shows under either.
 - If a filter is active and nothing good matches, say "no good matches in this theme" and offer a "search all themes" button. Never widen the search silently.
 - Invariant (tested): every returned result satisfies the active filters.
 
 ## Results UI
-Each card shows: title (link), `surtitle` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge. Click opens the original `url` in a new tab. Stretch: "N more matches in this guide" expander.
+Each card shows: title (link), `surtitle` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge. Click opens the original `url` in a new tab. Stretch: "N more matches in this document" expander.
 
 ## Quality and eval
-- About 20 French questions with expected `doc_id`s (a list of acceptable guides per question), written after inspecting the data, plus 3 to 5 off-topic questions that must return no results.
-- Metric: hit rate at 5 (is an expected guide in the top 5, after the one-per-guide collapse). Baseline first, target set from the baseline.
+- About 20 French questions with expected `doc_id`s (a list of acceptable documents per question), written after inspecting the data, plus 3 to 5 off-topic questions that must return no results.
+- Metric: hit rate at 5 (is an expected document in the top 5, after the one-per-document collapse). Baseline first, target set from the baseline.
 - Seed questions:
   1. Comment renouveler mon passeport ?
   2. Où déclarer mes impôts ?
-  3. Quels sont mes droits en tant que locataire ? (vague: several acceptable guides)
-  4. Mon propriétaire ne me rend pas ma caution, que faire ? (tricky: wording differs from the guide)
+  3. Quels sont mes droits en tant que locataire ? (vague: several acceptable documents)
+  4. Mon propriétaire ne me rend pas ma caution, que faire ? (tricky: wording differs from the document)
   5. Quelle est la meilleure recette de tarte aux pommes ? (off-topic: expect no results)
 - The eval runner is TypeScript and calls the same search function as the app. One command runs it and prints the score.
 
@@ -54,11 +54,11 @@ Each card shows: title (link), `surtitle` and `theme` as a breadcrumb, the secti
 Three layers, all run locally for v1 (CI can come later). The full-dataset eval above stays a manual run.
 
 **Layer 2: integration tests on a fixture**
-- A small committed fixture: about 200 to 500 chunks chosen on purpose. It includes the guides the eval questions expect, plus look-alike distractors, so the tests are not trivially easy.
+- A small committed fixture: about 200 to 500 chunks chosen on purpose. It includes the documents the eval questions expect, plus look-alike distractors, so the tests are not trivially easy.
 - The fixture stores the vectors, so loading it needs no embedding model.
 - Tests run the real search code against a throwaway Postgres + pgvector container loaded with the fixture.
 - Query vectors: precomputed and cached for the eval and test questions (keyed by model name, settings and exact text), with a fake embedder available for plumbing tests.
-- What these tests cover: filters applied inside the SQL, the filter invariant (every result satisfies the active filters), one result per guide, the no-match threshold, and the empty state when a filter matches nothing.
+- What these tests cover: filters applied inside the SQL, the filter invariant (every result satisfies the active filters), one result per document, the no-match threshold, and the empty state when a filter matches nothing.
 - Limit: scores on the fixture are inflated (few distractors). They prove the code works, not that search quality is good. Quality is only measured by the full-dataset eval.
 
 **Playwright (local only)**
@@ -78,12 +78,12 @@ Three layers, all run locally for v1 (CI can come later). The full-dataset eval 
 1. Docker Compose with Postgres, pgvector and the TEI container, plus sample-mode data load.
 2. Command-line vector search against the sample.
 3. Eval set and hit-rate script, plus the fixture and integration tests.
-4. API route with filters, collapse by guide, and the no-match threshold.
+4. API route with filters, collapse by document, and the no-match threshold.
 5. Search UI, plus the Playwright tests.
 
 ## Definition of done (v1)
 1. Ingestion runs on the dataset, and a second run with no changes does nothing.
-2. A query returns up to 5 results, one per guide, with the card fields above.
+2. A query returns up to 5 results, one per document, with the card fields above.
 3. Off-topic queries show the "no good matches" state.
 4. The eval runs with one command and prints a hit rate; the fixture integration tests and the Playwright tests pass locally, including the filter invariant.
 5. A fresh clone works with `docker compose up` plus the documented data steps.

@@ -1,6 +1,6 @@
 # service-public-search
 
-Semantic search over Service-Public.fr guides. See `SPEC.md` for what is built and why.
+Semantic search over Service-Public.fr documents. See `SPEC.md` for what is built and why.
 
 ## Requirements
 Docker (with Compose), Node 22, [uv](https://docs.astral.sh/uv/), curl.
