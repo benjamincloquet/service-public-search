@@ -17,5 +17,5 @@ export async function POST(request: Request) {
   const result = await handleSearch(pool, body);
   if (!result.ok)
     return Response.json({ error: result.error }, { status: result.status });
-  return Response.json({ results: result.results });
+  return Response.json({ results: result.results, empty: result.empty });
 }

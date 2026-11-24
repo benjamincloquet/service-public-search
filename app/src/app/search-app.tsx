@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { ChunkHit } from "../search";
+import type { ChunkHit, SearchOutcome } from "../search";
 
 const AUDIENCES = ["Particuliers", "Professionnels"];
 const SNIPPET_LENGTH = 280;
@@ -12,6 +12,15 @@ function toggle(list: string[], value: string): string[] {
   return list.includes(value)
     ? list.filter((v) => v !== value)
     : [...list, value];
+}
+
+const NO_FILTERS: Selection = { audience: [], theme: [] };
+
+function clearLabel({ audience, theme }: Selection): string | null {
+  if (audience.length && theme.length) return "Chercher sans filtres";
+  if (theme.length) return "Chercher dans tous les thèmes";
+  if (audience.length) return "Chercher pour tous les publics";
+  return null;
 }
 
 function snippet(text: string): string {
@@ -31,11 +40,16 @@ export function SearchApp({ themes }: { themes: string[] }) {
   // what was queried rather than what is ticked now.
   const [searched, setSearched] = useState<Selection | null>(null);
   const [results, setResults] = useState<ChunkHit[] | null>(null);
+  const [empty, setEmpty] = useState<SearchOutcome["empty"]>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
+    return runSearch(selection);
+  }
+
+  async function runSearch(active: Selection) {
     if (!query.trim()) return;
     setLoading(true);
     setError(null);
@@ -43,12 +57,13 @@ export function SearchApp({ themes }: { themes: string[] }) {
       const response = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, ...selection }),
+        body: JSON.stringify({ query, ...active }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Erreur de recherche");
       setResults(body.results);
-      setSearched(selection);
+      setEmpty(body.empty);
+      setSearched(active);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur de recherche");
     } finally {
@@ -117,7 +132,30 @@ export function SearchApp({ themes }: { themes: string[] }) {
           {error}
         </p>
       )}
-      {results && searched && (
+      {results && searched && empty && (
+        <div className="mt-8 space-y-3" data-testid="no-match">
+          <p>
+            {empty === "no-good-matches"
+              ? "Aucun résultat pertinent"
+              : "Aucun document ne correspond aux filtres"}
+            {clearLabel(searched) && " avec les filtres actuels"}.
+          </p>
+          {clearLabel(searched) && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setSelection(NO_FILTERS);
+                void runSearch(NO_FILTERS);
+              }}
+              className="rounded border border-blue-700 px-3 py-1.5 text-blue-800 disabled:opacity-50"
+            >
+              {clearLabel(searched)}
+            </button>
+          )}
+        </div>
+      )}
+      {results && searched && !empty && (
         <ol className="mt-8 space-y-4">
           {results.map((hit) => (
             <ResultCard
