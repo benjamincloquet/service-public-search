@@ -5,6 +5,9 @@ export type ChunkHit = {
   chunkId: string;
   docId: string;
   title: string;
+  surtitle: string;
+  theme: string[];
+  audience: string[];
   context: string[];
   url: string;
   text: string;
@@ -64,6 +67,13 @@ export async function search(
   return { results: documents, topScore, empty: null };
 }
 
+export async function listThemes(pool: pg.Pool): Promise<string[]> {
+  const { rows } = await pool.query(
+    "SELECT DISTINCT unnest(theme) AS theme FROM chunks ORDER BY 1",
+  );
+  return rows.map((r) => r.theme);
+}
+
 async function fetchChunks(
   pool: pg.Pool,
   vector: number[],
@@ -72,7 +82,7 @@ async function fetchChunks(
   // <=> is cosine distance, so similarity = 1 - distance. pgvector needs the
   // vector as a '[...]' literal.
   const { rows } = await pool.query(
-    `SELECT chunk_id, doc_id, title, context, url, text,
+    `SELECT chunk_id, doc_id, title, surtitle, theme, audience, context, url, text,
             1 - (embedding <=> $1::vector) AS score
      FROM chunks
      WHERE embedding_model = $2
@@ -92,6 +102,9 @@ async function fetchChunks(
     chunkId: r.chunk_id,
     docId: r.doc_id,
     title: r.title,
+    surtitle: r.surtitle,
+    theme: r.theme,
+    audience: r.audience,
     context: r.context,
     url: r.url,
     text: r.text,
