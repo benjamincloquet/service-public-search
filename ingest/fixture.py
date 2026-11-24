@@ -1,4 +1,4 @@
-"""Build the committed test fixture from the sample rows of the dataset.
+"""Build the committed test fixture from the full dataset.
 
 Keeps, for every eval question, the best chunks of its expected documents plus the
 nearest chunks of other documents (look-alike distractors), then writes them with
@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 
-from ingest import COLUMNS, DEFAULT_PARQUET, SAMPLE_ROWS, to_row
+from ingest import COLUMNS, DEFAULT_PARQUET, to_row
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "eval/questions.json"
@@ -26,14 +26,20 @@ CHUNKS_PER_DISTRACTOR_DOCUMENT = 2
 MIN_CHUNKS, MAX_CHUNKS = 200, 500
 
 
+BATCH = 32  # TEI max_client_batch_size
+
+
 def embed(texts, tei_url):
-    req = urllib.request.Request(
-        f"{tei_url}/embed",
-        data=json.dumps({"inputs": texts}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req) as res:
-        return np.array(json.load(res))
+    out = []
+    for i in range(0, len(texts), BATCH):
+        req = urllib.request.Request(
+            f"{tei_url}/embed",
+            data=json.dumps({"inputs": texts[i : i + BATCH]}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req) as res:
+            out.extend(json.load(res))
+    return np.array(out)
 
 
 def unit(m):
@@ -75,7 +81,7 @@ def main():
     questions = json.loads(QUESTIONS.read_text())
     qvecs = unit(embed([q["question"] for q in questions], args.tei_url))
 
-    raw = pq.ParquetFile(args.parquet).read(columns=COLUMNS).slice(0, SAMPLE_ROWS)
+    raw = pq.ParquetFile(args.parquet).read(columns=COLUMNS)
     rows = [to_row(r) for r in raw.to_pylist()]
     vectors = unit(np.array([r["embedding"] for r in rows]))
 

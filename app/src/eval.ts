@@ -44,7 +44,7 @@ try {
     const rank = results.findIndex((r) => q.expected.includes(r.docId)) + 1;
     const hit = rank > 0;
     console.log(
-      `${hit ? " hit" : "MISS"}  #${q.id} [${q.kind}] ${hit ? `rank ${rank}` : `top ${results.map((r) => r.docId).join(",")}`}  ${q.question}`,
+      `${hit ? " hit" : "MISS"}  #${q.id} [${q.kind}] top score ${top}  ${hit ? `rank ${rank}` : `top ${results.map((r) => r.docId).join(",")}`}  ${q.question}`,
     );
 
     total++;
