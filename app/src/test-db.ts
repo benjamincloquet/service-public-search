@@ -1,14 +1,12 @@
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { readdir, readFile } from "node:fs/promises";
-import { gunzipSync } from "node:zlib";
 import pg from "pg";
 
 const MIGRATIONS = new URL("../../db/migrations/", import.meta.url);
-const FIXTURE = new URL("../../fixtures/chunks.jsonl.gz", import.meta.url);
+const INGEST = fileURLToPath(new URL("../../ingest/", import.meta.url));
 // Same image as compose.yaml.
 const IMAGE = "pgvector/pgvector:0.8.0-pg17";
-
-type FixtureRow = Record<string, unknown> & { embedding: number[] };
 
 export type TestDb = {
   pool: pg.Pool;
@@ -42,7 +40,7 @@ export async function startTestDb(): Promise<TestDb> {
     const pool = new pg.Pool({ connectionString: url });
     await waitUntilReady(pool);
     await applyMigrations(pool);
-    await loadFixture(pool);
+    loadFixture(url);
     return {
       pool,
       url,
@@ -82,46 +80,10 @@ async function applyMigrations(pool: pg.Pool): Promise<void> {
   }
 }
 
-async function loadFixture(pool: pg.Pool): Promise<void> {
-  const rows = gunzipSync(await readFile(FIXTURE))
-    .toString("utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as FixtureRow);
-
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    for (const r of rows) {
-      await client.query(
-        `INSERT INTO chunks (chunk_id, doc_id, chunk_index, chunk_xxh64, title, surtitle,
-             theme, audience, context, url, introduction, text, chunk_text,
-             embedding, embedding_model)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::vector,$15)`,
-        [
-          r.chunk_id,
-          r.doc_id,
-          r.chunk_index,
-          r.chunk_xxh64,
-          r.title,
-          r.surtitle,
-          r.theme,
-          r.audience,
-          r.context,
-          r.url,
-          r.introduction,
-          r.text,
-          r.chunk_text,
-          `[${r.embedding.join(",")}]`,
-          r.embedding_model,
-        ],
-      );
-    }
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  } finally {
-    client.release();
-  }
+// Same upsert as real ingestion; the column list lives in ingest/ingest.py.
+function loadFixture(url: string): void {
+  execFileSync("uv", ["run", "python", "load_fixture.py", "--dsn", url], {
+    cwd: INGEST,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
 }

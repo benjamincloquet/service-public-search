@@ -33,22 +33,34 @@ COLUMNS = [
     "embeddings_bge-m3",
 ]
 
-INSERT = """
-INSERT INTO chunks (chunk_id, doc_id, chunk_index, chunk_xxh64, title, surtitle,
-    theme, audience, context, url, introduction, text, chunk_text,
-    embedding, embedding_model)
-VALUES (%(chunk_id)s, %(doc_id)s, %(chunk_index)s, %(chunk_xxh64)s, %(title)s,
-    %(surtitle)s, %(theme)s, %(audience)s, %(context)s, %(url)s,
-    %(introduction)s, %(text)s, %(chunk_text)s, %(embedding)s, %(embedding_model)s)
+ROW_COLUMNS = [
+    "chunk_id",
+    "doc_id",
+    "chunk_index",
+    "chunk_xxh64",
+    "title",
+    "surtitle",
+    "theme",
+    "audience",
+    "context",
+    "url",
+    "introduction",
+    "text",
+    "chunk_text",
+    "embedding",
+    "embedding_model",
+]
+
+INSERT = f"""
+INSERT INTO chunks ({", ".join(ROW_COLUMNS)})
+VALUES ({", ".join(f"%({c})s" for c in ROW_COLUMNS)})
 ON CONFLICT (chunk_id) DO UPDATE SET
-    doc_id = EXCLUDED.doc_id, chunk_index = EXCLUDED.chunk_index,
-    chunk_xxh64 = EXCLUDED.chunk_xxh64, title = EXCLUDED.title,
-    surtitle = EXCLUDED.surtitle, theme = EXCLUDED.theme,
-    audience = EXCLUDED.audience, context = EXCLUDED.context, url = EXCLUDED.url,
-    introduction = EXCLUDED.introduction, text = EXCLUDED.text,
-    chunk_text = EXCLUDED.chunk_text, embedding = EXCLUDED.embedding,
-    embedding_model = EXCLUDED.embedding_model
+    {", ".join(f"{c} = EXCLUDED.{c}" for c in ROW_COLUMNS[1:])}
 """
+
+
+def upsert(cur, rows):
+    cur.executemany(INSERT, rows)
 
 
 def existing_hashes(cur, chunk_ids):
@@ -115,7 +127,7 @@ def main():
                 changed = [
                     r for r in rows if known.get(r["chunk_id"]) != r["chunk_xxh64"]
                 ]
-                cur.executemany(INSERT, [to_row(r) for r in changed])
+                upsert(cur, [to_row(r) for r in changed])
                 conn.commit()
                 loaded += len(rows)
                 written += len(changed)
