@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, type Embedder } from "./embed";
 
-export const QUERY_VECTORS_PATH = new URL(
+// A plain path rather than new URL(..., import.meta.url): Next.js would try to bundle that as an asset.
+export const QUERY_VECTORS_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
   "../../fixtures/query-vectors.jsonl",
-  import.meta.url,
 );
 
 export type CacheEntry = {
@@ -26,7 +29,7 @@ export function cacheKey(
 }
 
 export async function loadQueryVectors(
-  path: URL = QUERY_VECTORS_PATH,
+  path: string = QUERY_VECTORS_PATH,
 ): Promise<CacheEntry[]> {
   let raw: string;
   try {

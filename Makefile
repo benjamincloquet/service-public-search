@@ -1,4 +1,4 @@
-.PHONY: dev up down download-data ingest ingest-sample fixture query-vectors search doc eval test lint format
+.PHONY: dev up down download-data ingest ingest-sample fixture query-vectors search doc eval test e2e lint format
 
 # serves POST /api/search on :3000; needs make up
 dev:
@@ -41,6 +41,10 @@ query-vectors:
 
 test: lint
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s typecheck && npm run -s test
+
+# browser tests: needs Docker and Google Chrome, not make up; starts the app on a throwaway fixture database
+e2e:
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s e2e
 
 # checks only, no writes
 lint:

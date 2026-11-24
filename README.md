@@ -26,6 +26,7 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
 | `make doc ID=F1040` | Print the service-public.fr URL of a document (needs `make up`) |
 | `make eval` | Run the eval questions through the same search as the app and print hit rate@5 |
+| `make e2e` | Playwright browser tests: starts the app on a throwaway fixture database with cached query vectors (needs Docker and Google Chrome, not `make up`) |
 | `make lint` | Check TypeScript (ESLint, Prettier) and Python (Ruff); writes nothing |
 | `make format` | Apply the formatters and autofixes |
 | `make test` | Lint, typecheck, then run the tests; the search tests start a throwaway Postgres container (needs Docker, not `make up`) and load `fixtures/` |

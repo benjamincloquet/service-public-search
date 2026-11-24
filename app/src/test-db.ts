@@ -10,7 +10,11 @@ const IMAGE = "pgvector/pgvector:0.8.0-pg17";
 
 type FixtureRow = Record<string, unknown> & { embedding: number[] };
 
-export type TestDb = { pool: pg.Pool; stop: () => Promise<void> };
+export type TestDb = {
+  pool: pg.Pool;
+  url: string;
+  stop: () => Promise<void>;
+};
 
 const docker = (...args: string[]) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
@@ -34,14 +38,14 @@ export async function startTestDb(): Promise<TestDb> {
 
   try {
     const port = docker("port", id, "5432/tcp").split("\n")[0].split(":").pop();
-    const pool = new pg.Pool({
-      connectionString: `postgres://postgres:test@127.0.0.1:${port}/postgres`,
-    });
+    const url = `postgres://postgres:test@127.0.0.1:${port}/postgres`;
+    const pool = new pg.Pool({ connectionString: url });
     await waitUntilReady(pool);
     await applyMigrations(pool);
     await loadFixture(pool);
     return {
       pool,
+      url,
       stop: async () => {
         await pool.end();
         await stop();
