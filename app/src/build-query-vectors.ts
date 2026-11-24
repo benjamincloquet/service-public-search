@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { EMBEDDING_MODEL, EMBEDDING_SETTINGS, embedQuery } from "./embed";
+import { loadQuestions } from "./evaluate";
 import {
   QUERY_VECTORS_PATH,
   cacheKey,
@@ -8,9 +9,7 @@ import {
   type CacheEntry,
 } from "./query-cache";
 
-const questions: { question: string }[] = JSON.parse(
-  await readFile(new URL("../../eval/questions.json", import.meta.url), "utf8"),
-);
+const questions = await loadQuestions();
 
 const existing = new Map(
   (await loadQueryVectors()).map((e) => [

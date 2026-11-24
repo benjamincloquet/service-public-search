@@ -1,19 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { fakeEmbedder } from "./embed";
 import { cachedEmbedder, loadQueryVectors } from "./query-cache";
 import { handleSearch } from "./api";
 import { EMBEDDING_MODEL } from "./embed";
+import { loadQuestions, type Question } from "./evaluate";
 import { search, type Filters } from "./search";
 import { startTestDb, type TestDb } from "./test-db";
-
-type Question = {
-  id: number;
-  kind: string;
-  question: string;
-  expected: string[];
-};
 
 let db: TestDb;
 let questions: Question[];
@@ -21,12 +14,7 @@ let embed: ReturnType<typeof cachedEmbedder>;
 
 before(
   async () => {
-    questions = JSON.parse(
-      await readFile(
-        new URL("../../eval/questions.json", import.meta.url),
-        "utf8",
-      ),
-    );
+    questions = await loadQuestions();
     embed = cachedEmbedder(await loadQueryVectors());
     db = await startTestDb();
   },
