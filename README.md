@@ -24,6 +24,7 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make ingest` | Load every chunk of the dataset into Postgres |
 | `make ingest-sample` | Load the first 5,000 chunks into Postgres |
 | `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
+| `make doc ID=F1040` | Print the service-public.fr URL of a document (needs `make up`) |
 | `make eval` | Run the eval questions through the same search as the app and print hit rate@5 |
 | `make lint` | Check TypeScript (ESLint, Prettier) and Python (Ruff); writes nothing |
 | `make format` | Apply the formatters and autofixes |

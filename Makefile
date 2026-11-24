@@ -1,4 +1,4 @@
-.PHONY: dev up down download-data ingest ingest-sample fixture query-vectors search eval test lint format
+.PHONY: dev up down download-data ingest ingest-sample fixture query-vectors search doc eval test lint format
 
 # serves POST /api/search on :3000; needs make up
 dev:
@@ -26,6 +26,11 @@ fixture: download-data
 search:
 	@test -n "$(Q)" || { echo 'Usage: make search Q="Comment renouveler mon passeport ?"'; exit 1; }
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s search -- "$(Q)"
+
+# prints the url of a document; needs make up
+doc:
+	@test -n "$(ID)" || { echo 'Usage: make doc ID=F1040'; exit 1; }
+	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s doc -- "$(ID)"
 
 eval:
 	@cd app && { test -d node_modules || npm ci --silent; } && npm run -s eval
