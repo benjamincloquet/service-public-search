@@ -8,10 +8,12 @@ Docker (with Compose), Node 22, [uv](https://docs.astral.sh/uv/), curl.
 ## Setup
 ```sh
 make up              # Postgres + pgvector and the TEI embedding server; waits until both are healthy
-make ingest-sample   # downloads the dataset if missing, loads the first 5,000 chunks
+make ingest          # downloads the dataset if missing, loads all 35,942 chunks (a few minutes)
 ```
 
-The first `make up` pulls the images and downloads the bge-m3 weights (a few minutes). The database schema in `db/migrations/` is applied only when the Postgres volume is first created; `make down` keeps the volumes. Re-running `make ingest-sample` skips unchanged chunks.
+`make ingest-sample` loads only the first 5,000 chunks, for a quick start.
+
+The first `make up` pulls the images and downloads the bge-m3 weights (a few minutes). The database schema in `db/migrations/` is applied only when the Postgres volume is first created; `make down` keeps the volumes. Re-running `make ingest` or `make ingest-sample` skips unchanged chunks (compared by `chunk_xxh64`), so a second run writes nothing.
 
 ## Commands
 | Command | What it does |
@@ -19,6 +21,7 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make up` | Start the services and wait until healthy |
 | `make down` | Stop the services (data volumes are kept) |
 | `make download-data` | Download the pinned dataset snapshot into `data/` |
+| `make ingest` | Load every chunk of the dataset into Postgres |
 | `make ingest-sample` | Load the first 5,000 chunks into Postgres |
 | `make search Q="..."` | Embed a question via TEI and print the 20 closest chunks with cosine scores |
 | `make eval` | Run the eval questions through the same search as the app and print hit rate@5 |

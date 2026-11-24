@@ -81,8 +81,9 @@ def to_row(r):
         "introduction": r["introduction"] or "",
         "text": r["text"] or "",
         "chunk_text": r["chunk_text"] or "",
-        # stored as a JSON array string, e.g. "[-0.019,-0.005,...]"
-        "embedding": json.loads(r["embeddings_bge-m3"]),
+        # stored as a JSON array string, e.g. "[-0.019,-0.005,...]"; a few values are
+        # integer literals, which psycopg refuses to mix with floats
+        "embedding": [float(x) for x in json.loads(r["embeddings_bge-m3"])],
         "embedding_model": MODEL,
     }
 

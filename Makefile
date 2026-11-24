@@ -1,4 +1,4 @@
-.PHONY: dev up down download-data ingest-sample fixture query-vectors search eval test lint format
+.PHONY: dev up down download-data ingest ingest-sample fixture query-vectors search eval test lint format
 
 # serves POST /api/search on :3000; needs make up
 dev:
@@ -12,6 +12,9 @@ down:
 
 download-data:
 	./ingest/download.sh
+
+ingest: download-data
+	cd ingest && uv run python ingest.py
 
 ingest-sample: download-data
 	cd ingest && uv run python ingest.py --sample
