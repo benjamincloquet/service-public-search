@@ -26,5 +26,6 @@
   {"id": 27, "kind": "off-topic", "question": "Peux-tu me conseiller un bon film à regarder ce soir ?", "expected": []},
   {"id": 28, "kind": "vague", "question": "J'ai perdu mes papiers", "expected": ["F31421", "F10774"]},
   {"id": 29, "kind": "vague", "question": "Mon voisin fait trop de bruit", "expected": ["F612"]},
-  {"id": 30, "kind": "vague", "question": "Quelle est la meilleure mutuelle ?", "expected": ["F20314"]}
+  {"id": 30, "kind": "vague", "question": "Quelle est la meilleure mutuelle ?", "expected": ["F20314"]},
+  {"id": 31, "kind": "tricky", "question": "La police a retenu mon permis sur place, est-ce légal ?", "expected": ["F1040"], "note": "With \"retiré\" instead of \"retenu\" F1040 ranks 13th: the verb matches the retrait, annulation and suspension documents"}
 ]
