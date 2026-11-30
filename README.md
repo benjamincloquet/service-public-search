@@ -31,4 +31,12 @@ The first `make up` pulls the images and downloads the bge-m3 weights (a few min
 | `make format` | Apply the formatters and autofixes |
 | `make test` | Lint, typecheck, then run the tests; the search tests start a throwaway Postgres container (needs Docker, not `make up`) and load `fixtures/` |
 
-Data: [AgentPublic/service-public](https://huggingface.co/datasets/AgentPublic/service-public) (Etalab 2.0), credit Service-Public.fr / DILA.
+## Results and what it taught
+- **Eval**: 24 French questions (direct, vague, tricky) hit at rank 5 or better, 24/24, on the full dataset; the 5 off-topic questions return nothing. Run `make eval`.
+- **Filters belong in the SQL.** Filtering after the vector search can leave fewer than 5 results or hide good ones; the `WHERE` clause runs inside the query, and a test checks that every result satisfies the active filters.
+- **One result per document.** A document is split into many chunks, so the search over-fetches 20 chunks and keeps the best per document. A long document can therefore crowd out others and a query may return fewer than 5 results; this is an accepted trade-off.
+- **A threshold needs data.** The no-match cutoff of 0.5 cosine similarity comes from measured scores: plain off-topic questions top out at 0.48 and on-topic ones start at 0.58. Off-topic questions that sound administrative (another country's VAT) still score 0.55 to 0.65 and get through.
+- **Queries must use the same embedding model as the dataset** (bge-m3, 1024 dimensions), so the vectors are comparable.
+
+## Licence
+Code: MIT, see `LICENSE`. Data: [AgentPublic/service-public](https://huggingface.co/datasets/AgentPublic/service-public) (Etalab 2.0), credit Service-Public.fr / DILA.
