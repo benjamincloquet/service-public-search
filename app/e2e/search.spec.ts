@@ -90,3 +90,17 @@ test("clicking an example runs it and hides the onboarding", async ({
   await expect(page.getByTestId("onboarding")).toHaveCount(0);
   await expect(results(page).first()).toBeVisible();
 });
+
+test("an unreachable backend shows the API's message, not a parse error", async ({
+  page,
+}) => {
+  await page.route("**/api/search", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "The database is not reachable." }),
+    }),
+  );
+  await search(page, DIVORCE);
+  await expect(page.getByText("The database is not reachable.")).toBeVisible();
+});

@@ -90,7 +90,7 @@ export function SearchApp({ themes }: { themes: string[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: text, ...active }),
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Erreur de recherche");
       if (id !== latest.current) return;
       setResults(body.results);

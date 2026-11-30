@@ -1,9 +1,25 @@
 import type pg from "pg";
-import type { Embedder } from "./embed";
+import { embedQuery, type Embedder } from "./embed";
 import { search, type Filters, type SearchOutcome } from "./search";
 
 export type SearchResponse =
-  ({ ok: true } & SearchOutcome) | { ok: false; status: 400; error: string };
+  | ({ ok: true } & SearchOutcome)
+  | { ok: false; status: 400 | 503; error: string };
+
+class EmbedderDown extends Error {}
+
+// Node and pg report an unreachable server through these codes; class 08 and
+// 57P are Postgres connection and shutdown errors. Anything else is a bug and
+// must stay a 500.
+function isConnectionError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code !== "string") return false;
+  return (
+    ["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "ETIMEDOUT"].includes(code) ||
+    code.startsWith("08") ||
+    code.startsWith("57P")
+  );
+}
 
 const MAX_QUERY_LENGTH = 500;
 
@@ -18,7 +34,7 @@ function stringList(value: unknown): string[] | null {
 export async function handleSearch(
   pool: pg.Pool,
   body: unknown,
-  embed?: Embedder,
+  embed: Embedder = embedQuery,
 ): Promise<SearchResponse> {
   const input = (body ?? {}) as Record<string, unknown>;
   const query = typeof input.query === "string" ? input.query.trim() : "";
@@ -40,5 +56,35 @@ export async function handleSearch(
     };
   }
   const filters: Filters = { audience, theme };
-  return { ok: true, ...(await search(pool, query, { embed, filters })) };
+  // Only the embed call is the embedding service; every other failure of
+  // search() is the database.
+  const guardedEmbed: Embedder = async (text) => {
+    try {
+      return await embed(text);
+    } catch (err) {
+      throw new EmbedderDown("embedding failed", { cause: err });
+    }
+  };
+  try {
+    return {
+      ok: true,
+      ...(await search(pool, query, { embed: guardedEmbed, filters })),
+    };
+  } catch (err) {
+    if (err instanceof EmbedderDown) {
+      return {
+        ok: false,
+        status: 503,
+        error: "The embedding service (TEI) is not reachable. Run `make up`.",
+      };
+    }
+    if (isConnectionError(err)) {
+      return {
+        ok: false,
+        status: 503,
+        error: "The database is not reachable. Run `make up`.",
+      };
+    }
+    throw err;
+  }
 }

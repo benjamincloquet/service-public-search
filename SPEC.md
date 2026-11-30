@@ -30,6 +30,7 @@ Type a question in everyday French, get up to 5 documents from Service-Public.fr
 3. Over-fetch (about 20 chunks), keep the best chunk per `doc_id`, return the top 5.
 4. If the best score is below a threshold, return "no good matches". The threshold is 0.5 (cosine similarity of the best document), checked on the full dataset: plain off-topic questions top out at 0.48, on-topic ones start at 0.64 (vague ones down to 0.58). Off-topic questions that sound administrative (another country's VAT) score 0.55 to 0.65 and are not caught.
 5. No filter selected means search all audiences and themes.
+6. If Postgres or TEI is unreachable, the API answers 503 with a message naming the service, and the UI shows it. Other failures stay a plain 500.
 
 ## Filters
 - `audience` and `theme`: both optional, nothing selected by default. A document matches when its array overlaps the selection (`&&`), so a document tagged `Logement` and `Baux` shows under either.

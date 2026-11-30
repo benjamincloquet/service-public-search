@@ -21,7 +21,13 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "body must be JSON" }, { status: 400 });
   }
-  const result = await handleSearch(pool, body, await embed);
+  let result;
+  try {
+    result = await handleSearch(pool, body, await embed);
+  } catch (err) {
+    console.error(err);
+    return Response.json({ error: "Internal error" }, { status: 500 });
+  }
   if (!result.ok)
     return Response.json({ error: result.error }, { status: result.status });
   return Response.json({ results: result.results, empty: result.empty });

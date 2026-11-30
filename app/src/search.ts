@@ -22,6 +22,7 @@ export function createPool(): pg.Pool {
     connectionString:
       process.env.DATABASE_URL ??
       "postgres://search:search@localhost:5432/search",
+    connectionTimeoutMillis: 5000,
   });
 }
 
