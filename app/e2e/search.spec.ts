@@ -7,6 +7,15 @@ async function search(page: Page, query: string) {
   await page.getByRole("button", { name: "Rechercher" }).click();
 }
 
+const results = (page: Page) =>
+  page.getByTestId("results").getByRole("listitem");
+
+async function pickTheme(page: Page, theme: string) {
+  await page.getByRole("combobox", { name: "Thèmes" }).click();
+  await page.getByRole("option", { name: theme, exact: true }).click();
+  await page.keyboard.press("Escape");
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
@@ -16,7 +25,7 @@ test("a query shows up to 5 cards with the expected fields", async ({
 }) => {
   await search(page, DIVORCE);
 
-  const cards = page.getByRole("listitem");
+  const cards = results(page);
   await expect(cards).toHaveCount(5);
   const first = cards.first();
   const link = first.getByRole("link");
@@ -28,10 +37,10 @@ test("a query shows up to 5 cards with the expected fields", async ({
 });
 
 test("a theme filter keeps only documents of that theme", async ({ page }) => {
-  await page.getByLabel("Logement", { exact: true }).check();
+  await pickTheme(page, "Logement");
   await search(page, DIVORCE);
 
-  const cards = page.getByRole("listitem");
+  const cards = results(page);
   await expect(cards.first()).toBeVisible();
   for (const card of await cards.all())
     await expect(card).toContainText("Logement");
@@ -46,13 +55,13 @@ test("an off-topic query shows no good matches and no button", async ({
     "Aucun résultat pertinent",
   );
   await expect(page.getByRole("button", { name: /Chercher/ })).toHaveCount(0);
-  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(results(page)).toHaveCount(0);
 });
 
 test("a filtered query with no good match offers to search all themes", async ({
   page,
 }) => {
-  await page.getByLabel("Fiscalité", { exact: true }).check();
+  await pickTheme(page, "Fiscalité");
   await search(page, DIVORCE);
 
   await expect(page.getByTestId("no-match")).toContainText(
@@ -62,6 +71,22 @@ test("a filtered query with no good match offers to search all themes", async ({
     .getByRole("button", { name: "Chercher dans tous les thèmes" })
     .click();
 
-  await expect(page.getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByLabel("Fiscalité", { exact: true })).not.toBeChecked();
+  await expect(results(page)).toHaveCount(5);
+  await expect(
+    page.getByRole("button", { name: "Retirer Fiscalité" }),
+  ).toHaveCount(0);
+});
+
+test("clicking an example runs it and hides the onboarding", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Comment divorcer à l'amiable ?" })
+    .click();
+
+  await expect(page.getByLabel("Votre question")).toHaveValue(
+    "Comment divorcer à l'amiable ?",
+  );
+  await expect(page.getByTestId("onboarding")).toHaveCount(0);
+  await expect(results(page).first()).toBeVisible();
 });

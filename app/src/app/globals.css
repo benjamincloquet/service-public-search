@@ -1,1 +1,55 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --radius: 0.25rem;
+  /* washi, sumi, ai-iro, sakura, matcha */
+  --background: #f6f1e6;
+  --foreground: #2c2a28;
+  --card: #fbf8f1;
+  --card-foreground: #2c2a28;
+  --popover: #fbf8f1;
+  --popover-foreground: #2c2a28;
+  --primary: #3d5a80;
+  --primary-foreground: #fbf8f1;
+  --accent: #f3dfdf;
+  --accent-foreground: #2c2a28;
+  --muted: #ece5d5;
+  --muted-foreground: #6e675d;
+  --border: #ddd3bd;
+  --input: #ddd3bd;
+  --ring: #3d5a80;
+  --sage: #dde5cf;
+  --sage-foreground: #46563a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sage: var(--sage);
+  --color-sage-foreground: var(--sage-foreground);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-title);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), sans-serif;
+}

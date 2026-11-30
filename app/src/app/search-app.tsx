@@ -1,7 +1,28 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { CheckIcon, ChevronsUpDownIcon, XIcon } from "lucide-react";
 import type { ChunkHit, SearchOutcome } from "../search";
+import { DESCRIPTION, EXAMPLES } from "../examples";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 const AUDIENCES = ["Particuliers", "Professionnels"];
 const SNIPPET_LENGTH = 280;
@@ -32,103 +53,184 @@ function snippet(text: string): string {
 
 export function SearchApp({ themes }: { themes: string[] }) {
   const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState<Selection>({
-    audience: [],
-    theme: [],
-  });
+  const [selection, setSelection] = useState<Selection>(NO_FILTERS);
   // Filters the shown results were searched with, so highlighting matches
-  // what was queried rather than what is ticked now.
+  // what was queried rather than what is selected now.
   const [searched, setSearched] = useState<Selection | null>(null);
   const [results, setResults] = useState<ChunkHit[] | null>(null);
   const [empty, setEmpty] = useState<SearchOutcome["empty"]>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const latest = useRef(0);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    return runSearch(selection);
+    void runSearch(query, selection);
   }
 
-  async function runSearch(active: Selection) {
-    if (!query.trim()) return;
+  function changeSelection(next: Selection) {
+    setSelection(next);
+    if (query.trim()) void runSearch(query, next);
+  }
+
+  function runExample(example: string) {
+    setQuery(example);
+    void runSearch(example, selection);
+  }
+
+  async function runSearch(text: string, active: Selection) {
+    if (!text.trim()) return;
+    const id = ++latest.current;
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, ...active }),
+        body: JSON.stringify({ query: text, ...active }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Erreur de recherche");
+      if (id !== latest.current) return;
       setResults(body.results);
       setEmpty(body.empty);
       setSearched(active);
     } catch (e) {
+      if (id !== latest.current) return;
       setError(e instanceof Error ? e.message : "Erreur de recherche");
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   }
 
+  const showOnboarding = !results && !error;
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="mb-6 text-2xl font-semibold">Recherche Service-Public</h1>
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+      <h1 className="mb-8 font-serif text-3xl tracking-wide sm:text-4xl">
+        Recherche Service-Public
+      </h1>
       <form onSubmit={onSubmit} className="space-y-4">
-        <div className="flex gap-2">
-          <input
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Input
             type="search"
             aria-label="Votre question"
             placeholder="Comment renouveler mon passeport ?"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 rounded border border-slate-300 bg-white px-3 py-2"
+            className="flex-1"
           />
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
+          <ToggleGroup
+            type="multiple"
+            aria-label="Public"
+            value={selection.audience}
+            onValueChange={(audience) =>
+              changeSelection({ ...selection, audience })
+            }
+            className="sm:w-auto"
           >
+            {AUDIENCES.map((a) => (
+              <ToggleGroupItem key={a} value={a}>
+                {a}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <Button type="submit" disabled={loading}>
             {loading ? "Recherche…" : "Rechercher"}
-          </button>
+          </Button>
         </div>
-        <fieldset className="flex flex-wrap gap-3">
-          <legend className="mb-1 text-sm font-medium">Public</legend>
-          {AUDIENCES.map((a) => (
-            <label key={a} className="flex items-center gap-1 text-sm">
-              <input
-                type="checkbox"
-                checked={selection.audience.includes(a)}
-                onChange={() =>
-                  setSelection((s) => ({
-                    ...s,
-                    audience: toggle(s.audience, a),
-                  }))
-                }
-              />
-              {a}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-          <legend className="mb-1 text-sm font-medium">Thème</legend>
-          {themes.map((t) => (
-            <label key={t} className="flex items-center gap-1 text-sm">
-              <input
-                type="checkbox"
-                checked={selection.theme.includes(t)}
-                onChange={() =>
-                  setSelection((s) => ({ ...s, theme: toggle(s.theme, t) }))
-                }
-              />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Popover open={themeOpen} onOpenChange={setThemeOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                role="combobox"
+                aria-label="Thèmes"
+                aria-expanded={themeOpen}
+              >
+                Thèmes
+                <ChevronsUpDownIcon className="opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-72">
+              <Command>
+                <CommandInput placeholder="Chercher un thème…" />
+                <CommandList>
+                  <CommandEmpty>Aucun thème trouvé.</CommandEmpty>
+                  <CommandGroup>
+                    {themes.map((t) => {
+                      const on = selection.theme.includes(t);
+                      return (
+                        <CommandItem
+                          key={t}
+                          value={t}
+                          onSelect={() =>
+                            changeSelection({
+                              ...selection,
+                              theme: toggle(selection.theme, t),
+                            })
+                          }
+                        >
+                          <CheckIcon
+                            className={cn(on ? "opacity-100" : "opacity-0")}
+                          />
+                          {t}
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+          {selection.theme.map((t) => (
+            <Badge key={t} variant="secondary" className="gap-1 pr-1">
               {t}
-            </label>
+              <button
+                type="button"
+                aria-label={`Retirer ${t}`}
+                onClick={() =>
+                  changeSelection({
+                    ...selection,
+                    theme: selection.theme.filter((v) => v !== t),
+                  })
+                }
+                className="rounded-sm p-0.5 hover:bg-primary/10"
+              >
+                <XIcon className="size-3" />
+              </button>
+            </Badge>
           ))}
-        </fieldset>
+        </div>
       </form>
 
+      {showOnboarding && (
+        <section className="mt-10" data-testid="onboarding">
+          <p className="text-muted-foreground">{DESCRIPTION}</p>
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {EXAMPLES.map((example) => (
+              <li key={example}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-auto whitespace-normal py-1.5 text-left font-normal"
+                  onClick={() => runExample(example)}
+                >
+                  {example}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {error && (
-        <p role="alert" className="mt-6 text-red-700">
+        <p role="alert" className="mt-6 text-red-800">
           {error}
         </p>
       )}
@@ -141,22 +243,19 @@ export function SearchApp({ themes }: { themes: string[] }) {
             {clearLabel(searched) && " avec les filtres actuels"}.
           </p>
           {clearLabel(searched) && (
-            <button
+            <Button
               type="button"
+              variant="outline"
               disabled={loading}
-              onClick={() => {
-                setSelection(NO_FILTERS);
-                void runSearch(NO_FILTERS);
-              }}
-              className="rounded border border-blue-700 px-3 py-1.5 text-blue-800 disabled:opacity-50"
+              onClick={() => changeSelection(NO_FILTERS)}
             >
               {clearLabel(searched)}
-            </button>
+            </Button>
           )}
         </div>
       )}
       {results && searched && !empty && (
-        <ol className="mt-8 space-y-4">
+        <ol className="mt-8 space-y-4" data-testid="results">
           {results.map((hit) => (
             <ResultCard
               key={hit.docId}
@@ -178,46 +277,47 @@ function ResultCard({
   activeThemes: string[];
 }) {
   return (
-    <li className="rounded border border-slate-200 bg-white p-4">
-      <a
-        href={hit.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-lg font-medium text-blue-800 hover:underline"
-      >
-        {hit.title}
-      </a>
-      <p className="mt-1 text-sm text-slate-600">
-        {hit.surtitle}
-        {hit.theme.map((t) => (
-          <span key={t}>
-            {" › "}
-            <span
-              className={
-                activeThemes.includes(t)
-                  ? "rounded bg-yellow-200 px-1 font-medium text-slate-900"
-                  : ""
-              }
-            >
-              {t}
+    <li>
+      <Card>
+        <a
+          href={hit.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-lg font-medium text-primary hover:underline"
+        >
+          {hit.title}
+        </a>
+        <p className="text-sm text-muted-foreground">
+          {hit.surtitle}
+          {hit.theme.map((t) => (
+            <span key={t}>
+              {" › "}
+              <span
+                className={
+                  activeThemes.includes(t)
+                    ? "rounded-sm bg-accent px-1 font-medium text-foreground"
+                    : ""
+                }
+              >
+                {t}
+              </span>
             </span>
-          </span>
-        ))}
-      </p>
-      {hit.context.length > 0 && (
-        <p className="mt-1 text-sm text-slate-500">{hit.context.join(" › ")}</p>
-      )}
-      <p className="mt-2 text-sm">{snippet(hit.text)}</p>
-      <div className="mt-3 flex gap-2">
-        {hit.audience.map((a) => (
-          <span
-            key={a}
-            className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
-          >
-            {a}
-          </span>
-        ))}
-      </div>
+          ))}
+        </p>
+        {hit.context.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {hit.context.join(" › ")}
+          </p>
+        )}
+        <p className="mt-1 text-sm leading-relaxed">{snippet(hit.text)}</p>
+        <div className="mt-2 flex gap-2">
+          {hit.audience.map((a) => (
+            <Badge key={a} variant="sage">
+              {a}
+            </Badge>
+          ))}
+        </div>
+      </Card>
     </li>
   );
 }

@@ -37,7 +37,10 @@ Type a question in everyday French, get up to 5 documents from Service-Public.fr
 - Invariant (tested): every returned result satisfies the active filters.
 
 ## Results UI
-Each card shows: title (link), `surtitle` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge. Click opens the original `url` in a new tab. Stretch: "N more matches in this document" expander.
+- Look: Japanese stationery (washi background, sumi text, ai-iro primary, sakura hover/selected, matcha audience badge), light theme only, shadcn components on Tailwind, palette as CSS variables in `globals.css`.
+- Search box with an audience toggle group beside it; themes in a searchable multi-select dropdown, selection shown as removable chips. Changing a filter re-runs the search once the box has text; no search-as-you-type.
+- Onboarding (hidden once results or an error show): a one-line description and clickable example questions from `app/src/examples.ts`. A click fills the box and searches with the current filters. Every example needs a cached query vector (tested).
+- Each card shows: title (link, new tab), `surtitle` and `theme` as a breadcrumb, the section path from `context`, a snippet of the matched `text`, and an audience badge.
 
 ## Quality and eval
 - About 20 French questions with expected `doc_id`s (a list of acceptable documents per question), written after inspecting the data, plus 3 to 5 off-topic questions that must return no results.
@@ -67,7 +70,7 @@ Three layers, all run locally for v1 (CI can come later). The full-dataset eval 
 - Kept few on purpose: they are slow, and they prove the pieces connect rather than test logic.
 
 ## Stack
-- Next.js and TypeScript for the UI and API route, Tailwind for styling.
+- Next.js and TypeScript for the UI and API route, Tailwind and shadcn/ui for styling.
 - Postgres with pgvector, run in Docker Compose.
 - bge-m3 served as its own service by a TEI container (Hugging Face Text Embeddings Inference), called over HTTP from the API route: send the query text, get back a 1024-number vector. Runs on CPU (enough for one short query at a time). Weights stored in a Docker volume so they are not re-downloaded, model version pinned.
 - TEI support is tagged on the bge-m3 model page but not yet tested. Milestone 1 includes a smoke test: start the container, embed one French sentence, confirm a 1024-number vector comes back. Fallbacks if it fails: a small Python service using sentence-transformers.
