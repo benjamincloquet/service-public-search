@@ -1,6 +1,6 @@
 # service-public-search
 
-Semantic search over Service-Public.fr documents (bge-m3 embeddings, Postgres + pgvector). See `SPEC.md` for what is built and why.
+Semantic search over [Service-Public.fr documents](https://huggingface.co/datasets/AgentPublic/service-public) with [bge-m3](https://huggingface.co/BAAI/bge-m3) embeddings, on Postgres + pgvector. See `SPEC.md` for what is built and why.
 
 ![Search UI](docs/screenshot.png)
 
