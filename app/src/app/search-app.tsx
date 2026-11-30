@@ -51,7 +51,13 @@ function snippet(text: string): string {
     : flat;
 }
 
-export function SearchApp({ themes }: { themes: string[] }) {
+export function SearchApp({
+  themes,
+  initialError = null,
+}: {
+  themes: string[];
+  initialError?: string | null;
+}) {
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<Selection>(NO_FILTERS);
   // Filters the shown results were searched with, so highlighting matches
@@ -59,7 +65,7 @@ export function SearchApp({ themes }: { themes: string[] }) {
   const [searched, setSearched] = useState<Selection | null>(null);
   const [results, setResults] = useState<ChunkHit[] | null>(null);
   const [empty, setEmpty] = useState<SearchOutcome["empty"]>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const latest = useRef(0);

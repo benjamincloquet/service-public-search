@@ -6,12 +6,14 @@ export type SearchResponse =
   | ({ ok: true } & SearchOutcome)
   | { ok: false; status: 400 | 503; error: string };
 
+export const DB_DOWN_MESSAGE = "The database is not reachable. Run 'make up'.";
+
 class EmbedderDown extends Error {}
 
 // Node and pg report an unreachable server through these codes; class 08 and
 // 57P are Postgres connection and shutdown errors. Anything else is a bug and
 // must stay a 500.
-function isConnectionError(err: unknown): boolean {
+export function isConnectionError(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
   if (typeof code !== "string") return false;
   return (
@@ -82,7 +84,7 @@ export async function handleSearch(
       return {
         ok: false,
         status: 503,
-        error: "The database is not reachable. Run `make up`.",
+        error: DB_DOWN_MESSAGE,
       };
     }
     throw err;
