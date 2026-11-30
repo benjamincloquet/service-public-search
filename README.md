@@ -1,19 +1,20 @@
 # service-public-search
 
-Semantic search over Service-Public.fr documents. See `SPEC.md` for what is built and why.
+Semantic search over Service-Public.fr documents (bge-m3 embeddings, Postgres + pgvector). See `SPEC.md` for what is built and why.
+
+![Search UI](docs/screenshot.png)
 
 ## Requirements
 Docker (with Compose), Node 22, [uv](https://docs.astral.sh/uv/), curl.
 
 ## Setup
 ```sh
-make up              # Postgres + pgvector and the TEI embedding server; waits until both are healthy
-make ingest          # downloads the dataset if missing, loads all 35,942 chunks (a few minutes)
+make up              # Postgres + pgvector and the TEI embedding server (first run downloads the model)
+make ingest          # loads all 35,942 chunks (a few minutes); `make ingest-sample` loads 5,000
+make dev             # app on http://localhost:3000
 ```
 
-`make ingest-sample` loads only the first 5,000 chunks, for a quick start.
-
-The first `make up` pulls the images and downloads the bge-m3 weights (a few minutes). The database schema in `db/migrations/` is applied only when the Postgres volume is first created; `make down` keeps the volumes. Re-running `make ingest` or `make ingest-sample` skips unchanged chunks (compared by `chunk_xxh64`), so a second run writes nothing.
+Re-running ingest skips unchanged chunks. The schema in `db/migrations/` is applied only when the Postgres volume is first created.
 
 ## Commands
 | Command | What it does |
